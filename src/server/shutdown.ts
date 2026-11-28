@@ -1,9 +1,13 @@
+import { subscribe } from "node:diagnostics_channel";
+import type { Server } from "node:http";
+
 /**
  * Knows whether this server process has been told to stop (SIGTERM), and ends
  * what would otherwise keep it running. Next stops listening on SIGTERM and
  * waits for every connection to close, but an open event stream never ends on
- * its own. State lives on globalThis: Next loads instrumentation and each
- * route in its own module graph.
+ * its own, and a connection answered after SIGTERM is kept open for Node's
+ * keep-alive timeout. State lives on globalThis: Next loads instrumentation
+ * and each route in its own module graph.
  */
 type Closer = (reason: Error) => void;
 type Shutdown = { reason?: Error; closers: Set<Closer> };
@@ -14,6 +18,13 @@ export function watchShutdown(): Shutdown {
   if (!globalForShutdown.hemmafixShutdown) {
     const shutdown: Shutdown = { closers: new Set() };
     globalForShutdown.hemmafixShutdown = shutdown;
+    // Whatever was being answered at SIGTERM (a page, a prefetch, a route) leaves its connection
+    // idle once answered, and nothing else would close it: close it then.
+    subscribe("http.server.response.finish", (message) => {
+      if (!shutdown.reason) return;
+      const { server } = message as { server: Server };
+      setImmediate(() => server.closeIdleConnections());
+    });
     process.once("SIGTERM", () => {
       shutdown.reason = new DOMException("The server is shutting down", "AbortError");
       for (const close of shutdown.closers) close(shutdown.reason);
@@ -35,12 +46,4 @@ export function onShutdown(close: Closer): () => void {
   }
   shutdown.closers.add(close);
   return () => shutdown.closers.delete(close);
-}
-
-/**
- * Headers for an answer that may be given after the server was told to stop. A connection that was
- * busy then is otherwise kept open once answered, and the server waits until it times out.
- */
-export function lastAnswerHeaders(): Record<string, string> {
-  return watchShutdown().reason ? { Connection: "close" } : {};
 }
