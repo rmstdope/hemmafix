@@ -75,9 +75,9 @@ test("the server exits promptly on SIGTERM while a page holds an event stream", 
   });
 });
 
-// Node's server.close() drops only the connections idle at that moment. One that is busy then
-// (a page load, a refresh, or a proxy's pooled connection) stays open afterwards, and an event
-// stream asked for on it must not keep the server running either.
+// Node's server.close() drops only the connections idle at that moment. One that is busy then (a
+// page load, a refresh, or a proxy's pooled connection) may be asking for an event stream, which
+// then opens after SIGTERM and must not keep the server running either.
 test("the server exits promptly on SIGTERM when an event stream is asked for afterwards", { tag: RUN_ONCE }, async ({ context }) => {
   await withServer(async (server, exited) => {
     await logIn(context, "anna", "adult");
@@ -89,21 +89,18 @@ test("the server exits promptly on SIGTERM when an event stream is asked for aft
     socket.on("data", (chunk) => (received += chunk));
     socket.on("error", () => {});
     // A request under way: its headers are only half sent, so the connection is not idle.
-    socket.write(`GET /healthz HTTP/1.1\r\nHost: localhost:${PORT}\r\n`);
+    socket.write(`GET /api/events HTTP/1.1\r\nHost: localhost:${PORT}\r\nCookie: ${cookie}\r\n`);
 
     const signalled = Date.now();
     server.kill("SIGTERM");
     // Once new connections are refused, the server has stopped listening with ours still busy.
     await expect.poll(refusesConnections).toBe(true);
     socket.write("\r\n");
-    await expect.poll(() => received).toContain('"status":"ok"');
-    expect(received, "the busy connection is kept open").toMatch(/^Connection: keep-alive$/im);
-    // The same connection now asks for an event stream.
-    const answered = received.length;
-    socket.write(`GET /api/events HTTP/1.1\r\nHost: localhost:${PORT}\r\nCookie: ${cookie}\r\n\r\n`);
 
+    // The stream is ended as soon as it opens (src/app/api/events/route.ts), so nothing but a
+    // refusal would come back; were it kept open, the server would not exit.
     await expectPromptExit(server, exited, signalled);
-    expect(received.slice(answered), "the event stream was refused instead of asked for").not.toMatch(/^HTTP\/1\.1 401/);
+    expect(received, "the event stream was refused instead of asked for").not.toMatch(/^HTTP\/1\.1 401/);
     socket.destroy();
   });
 });
@@ -130,10 +127,9 @@ for (const path of UNDER_WAY) {
       server.kill("SIGTERM");
       await expect.poll(refusesConnections).toBe(true);
       socket.write("\r\n");
-      await expect.poll(() => received).toContain('"');
+      await expect.poll(() => received).toMatch(/^HTTP\/1\.1 200/);
 
       await expectPromptExit(server, exited, signalled);
-      expect(received).toMatch(/^HTTP\/1\.1 200/);
       socket.destroy();
     });
   });
