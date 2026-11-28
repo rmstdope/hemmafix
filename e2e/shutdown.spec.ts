@@ -108,9 +108,12 @@ test("the server exits promptly on SIGTERM when an event stream is asked for aft
   });
 });
 
-// Every page asks about the calendar access as it loads, and Kalender reads Google again and again,
-// so a deploy often finds one of these under way. Its answer must not leave the connection open.
-for (const path of ["/api/calendar/access", "/api/calendar"]) {
+// A page that has just loaded asks for more on its own: the calendar access, and the prefetch of
+// every part its bar links to. On a slow machine one of them is often still being answered when a
+// deploy sends SIGTERM, and whatever it is (a page, a route), its answer must not leave the
+// connection open.
+const UNDER_WAY = ["/", "/healthz", "/api/calendar/access", "/api/calendar"];
+for (const path of UNDER_WAY) {
   test(`the server exits promptly on SIGTERM while ${path} is being asked`, { tag: RUN_ONCE }, async ({ context }) => {
     await withServer(async (server, exited) => {
       await logIn(context, "anna", "adult");
