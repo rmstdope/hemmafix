@@ -3,7 +3,15 @@
 import { useId, useState, type RefObject } from "react";
 import { fieldClass } from "@/components/field-class";
 import { Input } from "@/components/ui/input";
-import { customFrom, endsBeforeStart, isClock, isDay, monthLater, type EventForm } from "@/lib/event-form";
+import {
+  customFrom,
+  endsBeforeStart,
+  isClock,
+  isComplete,
+  isDay,
+  monthLater,
+  type EventForm,
+} from "@/lib/event-form";
 import {
   endDateText,
   MAX_REPEAT,
@@ -40,7 +48,8 @@ export function EventFormFields({
   titleRef: RefObject<HTMLInputElement | null>;
 }) {
   const startDay = isDay(value.startDate) ? value.startDate : firstDay;
-  const backwards = endsBeforeStart(value);
+  // A date being typed is not yet before anything.
+  const backwards = isComplete(value) && endsBeforeStart(value);
   const wrong = useId();
   return (
     <div className="space-y-3">

@@ -126,9 +126,15 @@ export function CalendarView({ loginHint }: { loginHint?: string }) {
     };
   }, [read]);
 
-  const hold = useCallback((busy: boolean) => {
-    held.current = busy;
-  }, []);
+  const hold = useCallback(
+    (busy: boolean) => {
+      const released = held.current && !busy;
+      held.current = busy;
+      // The sheet catches up with what it was kept from.
+      if (released) void read();
+    },
+    [read],
+  );
 
   const written = (next: View, eventId?: string) => {
     writes.current++;
