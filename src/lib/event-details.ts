@@ -133,7 +133,7 @@ export function mapLink(place: string, { userAgent, maxTouchPoints }: Device): {
 export type OpenSheet = { details: EventDetails; deleted: boolean };
 
 /** An edit of "this and the following events" gives them a series of their own, `<id>_R<time>`. */
-const originalSeries = (seriesId: string) => seriesId.replace(/_R\d{8}(T\d{6}Z?)?$/, "");
+export const originalSeries = (seriesId: string) => seriesId.replace(/_R\d{8}(T\d{6}Z?)?$/, "");
 
 /**
  * What an open sheet shows after a new reading, or null when it is to close. `asked` is the event
