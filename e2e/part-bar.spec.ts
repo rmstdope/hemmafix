@@ -7,7 +7,15 @@ import { db, grantCalendar, logIn, logInWithChestTaken, seedChore, seedDone, see
 import { filterSelect } from "./support/board";
 import { startGoogle, timed } from "./support/google";
 import { hydrated, part, wear } from "./support/sky";
-import { expect, test } from "./support/test";
+import { expect, test as base } from "./support/test";
+
+const test = base.extend<{ google: Awaited<ReturnType<typeof startGoogle>> }>({
+  google: async ({}, provide) => {
+    const google = await startGoogle();
+    await provide(google);
+    await google.close();
+  },
+});
 
 const HOME = "Familjen E2E";
 
@@ -274,8 +282,7 @@ test("Jag keeps the picture and the switch, and coming back opens at the top", a
   await expect(toggle.getByRole("button", { name: "Butik" })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("Kalender keeps its title, and an event's sheet opens above the bar", async ({ page, context }) => {
-  const google = await startGoogle();
+test("Kalender keeps its title, and an event's sheet opens above the bar", async ({ page, context, google }) => {
   google.events = Array.from({ length: 12 }, (_, i) => timed(`Händelse ${i + 1}`, i + 1, "10:00", "11:00"));
   const anna = await logIn(context, "anna", "adult");
   await grantCalendar(anna.id);
@@ -286,7 +293,6 @@ test("Kalender keeps its title, and an event's sheet opens above the bar", async
   await expectSlim(page, "Kalender");
   await page.getByRole("button", { name: /Händelse 12/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Stäng" }).click({ trial: true });
-  await google.close();
 });
 
 test("on a computer the strip and the slim bar stay as one band", async ({ page, context }) => {
