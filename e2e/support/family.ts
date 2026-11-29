@@ -6,12 +6,12 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { testUtils } from "better-auth/plugins";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import type { BrowserContext } from "@playwright/test";
 import postgres from "postgres";
 import { BADGE_KEYS } from "../../src/lib/badges";
-import { CALENDAR_SCOPE } from "../../src/lib/calendar";
+import { CALENDAR_CHANGE_SCOPE, CALENDAR_SCOPE } from "../../src/lib/calendar";
 import { addDays, todayIso } from "../../src/lib/dates";
 import * as schema from "../../src/db/schema";
 import { databaseUrl } from "../../test/database.mjs";
@@ -120,16 +120,25 @@ export async function logIn(
   return user;
 }
 
-/** Gives the person's Google account calendar access, as coming back from Google does. */
-export async function grantCalendar(userId: string) {
+/**
+ * Gives the person's Google account calendar access, as coming back from Google does. Without
+ * `change`, the access of someone who only ever let Hemmafix read.
+ */
+export async function grantCalendar(userId: string, { change = true } = {}) {
   await db.insert(schema.account).values({
     id: crypto.randomUUID(),
     accountId: `google-${userId}`,
     providerId: "google",
     userId,
     refreshToken: `e2e-refresh-${crypto.randomUUID()}`,
-    scope: `openid,${CALENDAR_SCOPE}`,
+    scope: ["openid", CALENDAR_SCOPE, ...(change ? [CALENDAR_CHANGE_SCOPE] : [])].join(),
   });
+}
+
+/** Adds the right to change to the person's access, as agreeing at Google does. */
+export async function allowCalendarChange(userId: string) {
+  await db.delete(schema.account).where(eq(schema.account.userId, userId));
+  await grantCalendar(userId);
 }
 
 export async function closeDatabase() {

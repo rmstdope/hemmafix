@@ -5,7 +5,14 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
-import { CALENDAR_LINK_REQUEST, type CalendarDay, type CalendarView as View } from "@/lib/calendar";
+import {
+  calendarLinkRequest,
+  returnIntent,
+  type CalendarAction,
+  type CalendarDay,
+  type CalendarIntent,
+  type CalendarView as View,
+} from "@/lib/calendar";
 import { nextSheet, type OpenSheet } from "@/lib/event-details";
 import { SAVE_FAILED } from "@/lib/routine-texts";
 import { setNeedsCalendarAccess } from "./access-store";
@@ -27,8 +34,14 @@ export function CalendarView({ loginHint }: { loginHint?: string }) {
   const [view, setView] = useState<View | null>(null);
   const reading = useRef(false);
   /** The event someone has open, if any. */
-  const [sheet, setSheet] = useState<OpenSheet | null>(null);
+  const [sheet, setSheet] = useState<(OpenSheet & { startWith: CalendarAction | null }) | null>(null);
   const openId = useRef<string | undefined>(undefined);
+  /** True while something in the sheet is being changed. */
+  const held = useRef(false);
+  /** The event, and the action, that the address asked to have opened on the way back from Google. */
+  const returning = useRef<CalendarIntent | null>(null);
+  /** Counts the writes to Google, after which an older reading is out of date. */
+  const writes = useRef(0);
   /** The card that opened the sheet. */
   const opener = useRef<HTMLButtonElement | null>(null);
 
@@ -53,18 +66,37 @@ export function CalendarView({ loginHint }: { loginHint?: string }) {
   const read = useCallback(async () => {
     if (reading.current) return;
     reading.current = true;
-    const asked = openId.current;
     try {
-      const url = asked ? `/api/calendar?event=${encodeURIComponent(asked)}` : "/api/calendar";
-      const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(GIVE_UP_MS) });
-      // Logged out: the refresh leads to the login page.
-      if (response.status === 401) return router.refresh();
-      if (!response.ok) throw new Error(`${response.status}`);
-      const next = (await response.json()) as View;
-      setView(next);
-      setSheet((shown) => shown && nextSheet(shown, next, asked));
-      // A Google that does not answer says nothing about the access.
-      if (next.state !== "unreachable") setNeedsCalendarAccess(next.state === "needs-access");
+      let before: number;
+      do {
+        before = writes.current;
+        const asked = openId.current;
+        const url = asked ? `/api/calendar?event=${encodeURIComponent(asked)}` : "/api/calendar";
+        const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(GIVE_UP_MS) });
+        // Logged out: the refresh leads to the login page.
+        if (response.status === 401) return router.refresh();
+        if (!response.ok) throw new Error(`${response.status}`);
+        const next = (await response.json()) as View;
+        // Written to while Google was being read: read again.
+        if (before !== writes.current) continue;
+        setView(next);
+        if (!held.current) {
+          setSheet((shown) => {
+            if (!shown) return shown;
+            const after = nextSheet(shown, next, asked);
+            return after && { ...after, startWith: shown.startWith };
+          });
+        }
+        const back = returning.current;
+        if (back && next.state !== "unreachable") {
+          returning.current = null;
+          const details = next.state === "ok" ? next.details[back.eventId] : undefined;
+          if (details) setSheet({ details, deleted: false, startWith: back.action });
+        }
+        // A Google that does not answer says nothing about the access.
+        if (next.state === "needs-access" || next.mayChange === false) setNeedsCalendarAccess(true);
+        else if (next.state !== "unreachable") setNeedsCalendarAccess(false);
+      } while (before !== writes.current);
     } catch {
       // Hemmafix does not answer, as during a deploy: what is shown stays.
       setView((shown) => shown ?? { state: "unreachable" });
@@ -77,6 +109,13 @@ export function CalendarView({ loginHint }: { loginHint?: string }) {
     const whenVisible = () => {
       if (document.visibilityState === "visible") void read();
     };
+    const back = returnIntent(window.location.search);
+    if (back) {
+      returning.current = back;
+      openId.current = back.eventId;
+      // A reload is to show the list, with no sheet open.
+      window.history.replaceState(null, "", window.location.pathname);
+    }
     const first = setTimeout(read);
     const timer = setInterval(whenVisible, LOOK_MS);
     document.addEventListener("visibilitychange", whenVisible);
@@ -86,6 +125,27 @@ export function CalendarView({ loginHint }: { loginHint?: string }) {
       document.removeEventListener("visibilitychange", whenVisible);
     };
   }, [read]);
+
+  const hold = useCallback((busy: boolean) => {
+    held.current = busy;
+  }, []);
+
+  const written = (next: View, eventId?: string) => {
+    writes.current++;
+    // A calendar that could not be read after the write keeps what was shown; the next look brings it.
+    if (next.state === "ok") {
+      setView(next);
+      const details = eventId ? next.details[eventId] : undefined;
+      if (details) {
+        openId.current = details.id;
+        setSheet({ details, deleted: false, startWith: null });
+      }
+    }
+    held.current = false;
+    void read();
+  };
+
+  const mayChange = view !== null && view.state !== "needs-access" && view.mayChange !== false;
 
   const retry = (
     <Button
@@ -108,7 +168,7 @@ export function CalendarView({ loginHint }: { loginHint?: string }) {
           <Card
             picture="📅"
             title="Se familjens kalender här"
-            text="Ge Hemmafix tillgång till familjekalendern i ditt Google-konto, så ser du vad som händer de närmaste 14 dagarna. Hemmafix kan bara läsa, aldrig ändra."
+            text="Ge Hemmafix tillgång till familjekalendern i ditt Google-konto, så ser du vad som händer de närmaste 14 dagarna och kan ändra det du själv har skapat."
           >
             <GiveAccess loginHint={loginHint} />
           </Card>
@@ -140,7 +200,10 @@ export function CalendarView({ loginHint }: { loginHint?: string }) {
               const details = view.details[id];
               if (!details) return;
               opener.current = card;
-              setSheet({ details, deleted: false });
+              openId.current = id;
+              setSheet({ details, deleted: false, startWith: null });
+              // The form starts from what Google holds now.
+              void read();
             }}
           />
         );
@@ -149,8 +212,34 @@ export function CalendarView({ loginHint }: { loginHint?: string }) {
 
   return (
     <>
+      {view && view.state !== "needs-access" && view.mayChange === false && (
+        <Card picture="✏️" title="Ändra dina händelser här" text="Ge Hemmafix rätt att ändra i familjekalendern, så kan du ändra eller ta bort det du själv har skapat.">
+          <GiveAccess loginHint={loginHint} />
+        </Card>
+      )}
       {shown()}
-      {sheet && <EventSheet sheet={sheet} onClose={() => setSheet(null)} returnFocusTo={opener} />}
+      {sheet && (
+        <EventSheet
+          sheet={sheet}
+          mayChange={mayChange}
+          startWith={sheet.startWith}
+          loginHint={loginHint}
+          onBusy={hold}
+          onClose={() => setSheet(null)}
+          onWritten={written}
+          onGone={() => {
+            setSheet((shown) => shown && { ...shown, deleted: true });
+            held.current = false;
+            writes.current++;
+            void read();
+          }}
+          onNeedsPermission={() => {
+            setView((shown) => (shown && shown.state !== "needs-access" ? { ...shown, mayChange: false } : shown));
+            setNeedsCalendarAccess(true);
+          }}
+          returnFocusTo={opener}
+        />
+      )}
     </>
   );
 }
@@ -162,7 +251,7 @@ function GiveAccess({ loginHint }: { loginHint?: string }) {
       onClick={async () => {
         // On success the browser leaves for Google, and comes back to Kalender.
         const failed = await authClient
-          .linkSocial({ ...CALENDAR_LINK_REQUEST, loginHint })
+          .linkSocial({ ...calendarLinkRequest(), loginHint })
           .then((result) => result.error !== null)
           .catch(() => true);
         if (failed) toast.error(SAVE_FAILED);

@@ -13,7 +13,7 @@ import {
   type ActionState,
 } from "@/app/actions";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/lists/modal";
+import { Modal } from "@/components/modal";
 import { undoDebtText, undoDebtTitle, type UndoDebt } from "@/lib/debt";
 import { joinNames } from "@/lib/high-fives";
 import { DEFAULT_COINS } from "@/lib/coins";

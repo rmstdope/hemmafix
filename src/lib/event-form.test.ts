@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CalendarEvent } from "./calendar";
-import { changesBetween, customFrom, endsBeforeStart, formFrom, isComplete } from "./event-form";
+import { changesBetween, customFrom, endsBeforeStart, formFrom, isComplete, monthLater, normalized } from "./event-form";
 
 const event = (over: Partial<CalendarEvent> = {}): CalendarEvent => ({
   id: "e",
@@ -129,5 +129,21 @@ describe("an own rule to start from", () => {
 
   it("is every week on the start's weekday for an event that did not repeat", () => {
     expect(customFrom({ kind: "none" }, "2026-11-30")).toMatchObject({ interval: 1, unit: "week", weekdays: ["MO"] });
+  });
+});
+
+describe("what an own rule is saved with", () => {
+  const form = formFrom(event());
+
+  it("does not end before the event starts", () => {
+    const repeat = { ...customFrom({ kind: "weekly" }, form.startDate), end: { kind: "until" as const, date: "2026-11-01" } };
+    expect(normalized({ ...form, repeat }).repeat).toMatchObject({ end: { kind: "until", date: "2026-11-29" } });
+    expect(normalized(form)).toEqual(form);
+  });
+
+  it("ends, to begin with, a month after the start", () => {
+    expect(monthLater("2026-11-29")).toBe("2026-12-29");
+    expect(monthLater("2026-12-31")).toBe("2027-01-31");
+    expect(monthLater("2027-01-31")).toBe("2027-02-28");
   });
 });

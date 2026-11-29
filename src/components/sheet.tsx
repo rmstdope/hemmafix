@@ -2,6 +2,7 @@
 
 import { Plus, X } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode, type RefObject, type TouchEvent } from "react";
+import { closeOnEscape } from "./modal";
 
 /** How far the sheet's top has to be dragged down to close it. */
 const SWIPE_CLOSE_PX = 80;
@@ -48,6 +49,8 @@ export function Sheet({
   returnFocusTo,
   focusRef,
   keepScroll = false,
+  actions,
+  closeDisabled = false,
   children,
 }: {
   title: string;
@@ -55,10 +58,14 @@ export function Sheet({
   returnFocusTo: RefObject<HTMLElement | null>;
   focusRef?: RefObject<HTMLElement | null>;
   keepScroll?: boolean;
+  /** Buttons between the title and ✕. */
+  actions?: ReactNode;
+  closeDisabled?: boolean;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const dragFrom = useRef<number | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
 
   useEffect(() => {
@@ -66,7 +73,8 @@ export function Sheet({
     if (!dialog) return;
     dialog.showModal();
     const opener = returnFocusTo.current;
-    focusRef?.current?.focus();
+    // ✕ unless told otherwise, whatever buttons come before it.
+    (focusRef ?? closeRef).current?.focus();
     // Set from here, so that it comes off also when the page is left with the sheet open.
     const page = document.documentElement.style;
     const overflow = page.overflow;
@@ -98,6 +106,7 @@ export function Sheet({
       ref={ref}
       aria-labelledby={titleId}
       data-keep-scroll={keepScroll || undefined}
+      onKeyDown={closeOnEscape(onClose)}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -112,12 +121,15 @@ export function Sheet({
           <div aria-hidden className="mx-auto h-1 w-10 rounded-full bg-border" />
         </div>
         <div onTouchStart={start} onTouchMove={move} onTouchEnd={() => (dragFrom.current = null)} className={`mb-3 flex items-center justify-between gap-2 ${dragZone}`}>
-          <h2 id={titleId} className="min-w-0 font-medium wrap-anywhere">
+          <h2 id={titleId} className="mr-auto min-w-0 font-medium wrap-anywhere">
             {title}
           </h2>
+          {actions && <div className="flex shrink-0">{actions}</div>}
           <button
+            ref={closeRef}
             type="button"
             aria-label="Stäng"
+            disabled={closeDisabled}
             onClick={onClose}
             className="flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >

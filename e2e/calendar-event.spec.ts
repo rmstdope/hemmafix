@@ -1,4 +1,4 @@
-// The sheet that a card in Kalender opens: everything about the event, read only.
+// The sheet that a card in Kalender opens: everything about the event.
 import type { Locator, Page } from "@playwright/test";
 import { addDays, todayIso } from "../src/lib/dates";
 import { grantCalendar, logIn } from "./support/family";
@@ -91,9 +91,9 @@ test("a tap on a card shows everything about the event", async ({ page, context,
     "per.holm@exempel.seHar inte svarat",
   ]);
   await expect(sheet(page).getByText("Skapad av Anna", { exact: true })).toBeVisible();
-  // Read only: nothing to type in, and ✕ is the one button.
+  // Nothing to type in until ✏️ is pressed. Anna made it, so she has ✏️ and 🗑️ beside ✕.
   await expect(sheet(page).locator("input, textarea, select")).toHaveCount(0);
-  await expect(sheet(page).getByRole("button")).toHaveCount(1);
+  await expect(sheet(page).getByRole("button")).toHaveCount(3);
 
   await page.reload();
   await expect(card(page, "Simskola")).toBeVisible();

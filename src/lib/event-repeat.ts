@@ -68,8 +68,9 @@ export function parseRepeat(lines: readonly string[], startDate: string): Repeat
   const google: Repeat = { kind: "google" };
   const [line, ...more] = lines.filter((l) => !l.startsWith("EXDATE"));
   if (!line || !isRule(line) || more.length > 0) return google;
+  const { FREQ = "", INTERVAL = "1", COUNT, UNTIL, ...by } = partsOf(line);
   // Where the week begins changes no choice.
-  const { FREQ = "", INTERVAL = "1", COUNT, UNTIL, WKST: _, ...by } = partsOf(line);
+  delete by.WKST;
   const unit = UNITS[FREQ];
   const interval = counted(INTERVAL);
   if (!unit || !interval || (COUNT !== undefined && UNTIL !== undefined)) return google;

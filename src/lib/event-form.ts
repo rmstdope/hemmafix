@@ -86,3 +86,17 @@ export function customFrom(repeat: Repeat, startDate: string): CustomRepeat {
     end: { kind: "never" },
   };
 }
+
+/** The same day a month on, or the last day of a month that is shorter. */
+export function monthLater(day: string): string {
+  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
+  const length = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month, Math.min(date, length))).toISOString().slice(0, 10);
+}
+
+/** The form as it is saved: a rule never ends before the event starts. */
+export function normalized(form: EventForm): EventForm {
+  const { repeat, startDate } = form;
+  if (repeat.kind !== "custom" || repeat.end.kind !== "until" || repeat.end.date >= startDate) return form;
+  return { ...form, repeat: { ...repeat, end: { kind: "until", date: startDate } } };
+}

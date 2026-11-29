@@ -31,7 +31,7 @@ import { applyItemChange, clearedNotice, type ItemChange, type ItemView, type Li
 import { cn } from "@/lib/utils";
 import { takeFocus } from "./focus-new";
 import { Menu } from "./menu";
-import { Modal } from "./modal";
+import { Modal } from "@/components/modal";
 import { useHydrated } from "./use-hydrated";
 import { NameDialog } from "./name-dialog";
 import type { ShareChoice } from "./sharing-picker";
