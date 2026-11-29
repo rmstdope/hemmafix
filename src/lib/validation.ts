@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EVENT_ID } from "./calendar";
 import { findTemplate } from "./chore-templates";
 import { DEFAULT_COINS, MAX_COINS } from "./coins";
 import { ROLES } from "./permissions";
@@ -197,4 +198,4 @@ export const restoredItems = z
   .max(1000);
 
 /** A Google Calendar event's id, an occurrence of a series included. */
-export const calendarEventId = z.string().regex(/^[A-Za-z0-9_-]{1,1024}$/);
+export const calendarEventId = z.string().regex(EVENT_ID);

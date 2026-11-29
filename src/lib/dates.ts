@@ -114,3 +114,22 @@ export function formatShortDay(day: string): string {
   const short = (f: Intl.DateTimeFormat) => f.format(date).replace(".", "");
   return `${short(shortWeekday).slice(0, 3)} ${date.getUTCDate()} ${short(shortMonth)}`;
 }
+
+const wallClock = new Intl.DateTimeFormat("sv-SE", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  timeZone: HOME_TIME_ZONE,
+});
+/** How far the household's clocks are ahead of UTC at an instant, in milliseconds. */
+const aheadAt = (at: number) => Date.parse(`${wallClock.format(at).replace(" ", "T")}Z`) - at;
+
+/** The instant the household's clocks show `time` (hh:mm or hh:mm:ss) on `day`. */
+export function zonedInstant(day: string, time: string): Date {
+  const asUtc = Date.parse(`${day}T${time}Z`);
+  // The offset at the first guess may be the other side of a change of the clocks.
+  return new Date(asUtc - aheadAt(asUtc - aheadAt(asUtc)));
+}

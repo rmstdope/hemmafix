@@ -10,7 +10,9 @@ import {
   CALENDAR_DAYS,
   agenda,
   hasCalendarScope,
+  hasChangeScope,
   withoutCalendarScope,
+  withoutChangeScope,
   type CalendarEvent,
   type CalendarRule,
   type CalendarView,
@@ -30,9 +32,9 @@ import {
 } from "./google-calendar";
 
 type Viewer = { userId: string; role: Role };
-type Grant = { id: string; refreshToken: string; scope: string };
+export type Grant = { id: string; refreshToken: string; scope: string };
 
-async function grantOf(userId: string): Promise<Grant | null> {
+export async function grantOf(userId: string): Promise<Grant | null> {
   const rows = await db
     .select({ id: account.id, refreshToken: account.refreshToken, scope: account.scope })
     .from(account)
@@ -43,13 +45,19 @@ async function grantOf(userId: string): Promise<Grant | null> {
   return null;
 }
 
-/** Forgets that access was given, unless a new one has replaced the one Google refused. */
-async function withdraw(grant: Grant) {
+/** Rewrites what the grant covers, unless a new one has replaced the one Google answered about. */
+async function narrow(grant: Grant, scope: string) {
   await db
     .update(account)
-    .set({ scope: withoutCalendarScope(grant.scope) })
+    .set({ scope })
     .where(and(eq(account.id, grant.id), eq(account.refreshToken, grant.refreshToken)));
+  grant.scope = scope;
 }
+
+/** Forgets that access was given. */
+export const withdraw = (grant: Grant) => narrow(grant, withoutCalendarScope(grant.scope));
+/** Forgets that changing was allowed; reading stays. */
+export const withdrawChange = (grant: Grant) => narrow(grant, withoutChangeScope(grant.scope));
 
 /** How long an access token is used before a new one is asked for, which is also how late a
  * withdrawal in Google can be noticed. */
@@ -68,13 +76,15 @@ async function accessTokenFor(grant: Grant): Promise<string> {
     // Written under another secret: unusable, and giving access again repairs it.
     throw new AccessWithdrawn("The stored refresh token cannot be read");
   }
-  const { accessToken, expiresIn } = await refreshAccess(refreshToken);
+  const { accessToken, expiresIn, scope } = await refreshAccess(refreshToken);
+  // Google names what the grant still covers: changing may have been taken back.
+  if (scope !== undefined && hasChangeScope(grant.scope) && !hasChangeScope(scope)) await withdrawChange(grant);
   const until = Date.now() + Math.min(REUSE_MS, (expiresIn - 60) * 1000);
   tokens.set(grant.id, { refreshToken: grant.refreshToken, accessToken, until });
   return accessToken;
 }
 
-async function withToken<T>(grant: Grant, run: (accessToken: string) => Promise<T>): Promise<T> {
+export async function withToken<T>(grant: Grant, run: (accessToken: string) => Promise<T>): Promise<T> {
   try {
     return await run(await accessTokenFor(grant));
   } catch (error) {
@@ -84,7 +94,7 @@ async function withToken<T>(grant: Grant, run: (accessToken: string) => Promise<
   }
 }
 
-const logFailure = (error: unknown) =>
+export const logFailure = (error: unknown) =>
   console.error("could not read Google Calendar:", error instanceof Error ? error.message : error);
 
 /**
@@ -104,7 +114,7 @@ export async function calendarNeedsAccess(viewer: Viewer): Promise<boolean> {
     }
     logFailure(error);
   }
-  return false;
+  return !hasChangeScope(grant.scope);
 }
 
 /** The address Google preselects when the person is asked for access: the one they log in with. */
@@ -186,10 +196,11 @@ export async function readCalendar(
       const all = await withRules(token, calendarId, open ? [...listed, open] : listed, eventId);
       return { calendarId, listed, all };
     });
-    if (!read) return { state: "no-calendar" };
+    if (!read) return { state: "no-calendar", mayChange: hasChangeScope(grant.scope) };
     const reading = { now, calendarId: read.calendarId, members: await membersOf(viewer.householdId) };
     return {
       state: "ok",
+      mayChange: hasChangeScope(grant.scope),
       days: agenda(read.listed, now),
       details: Object.fromEntries(read.all.map((e) => [e.id, eventDetails(e, reading)])),
     };
@@ -199,6 +210,6 @@ export async function readCalendar(
       return { state: "needs-access" };
     }
     logFailure(error);
-    return { state: "unreachable" };
+    return { state: "unreachable", mayChange: hasChangeScope(grant.scope) };
   }
 }

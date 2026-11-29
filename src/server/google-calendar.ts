@@ -27,7 +27,9 @@ const request = (url: string, init: RequestInit) =>
 
 const tokenAnswer = z.object({ access_token: z.string().min(1), expires_in: z.number(), scope: z.string().optional() });
 
-export async function refreshAccess(refreshToken: string): Promise<{ accessToken: string; expiresIn: number }> {
+export async function refreshAccess(
+  refreshToken: string,
+): Promise<{ accessToken: string; expiresIn: number; scope: string | undefined }> {
   const response = await request(tokenUrl(), {
     method: "POST",
     body: new URLSearchParams({
@@ -48,7 +50,7 @@ export async function refreshAccess(refreshToken: string): Promise<{ accessToken
   if (answer.scope !== undefined && !hasCalendarScope(answer.scope)) {
     throw new AccessWithdrawn("The new token does not cover the calendar");
   }
-  return { accessToken: answer.access_token, expiresIn: answer.expires_in };
+  return { accessToken: answer.access_token, expiresIn: answer.expires_in, scope: answer.scope };
 }
 
 const SCOPE_REFUSALS = new Set(["insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"]);

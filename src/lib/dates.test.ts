@@ -94,3 +94,13 @@ describe("tab day words", () => {
     expect(formatTabDayLong("2026-11-26")).toBe("Torsdag 26 november");
   });
 });
+
+describe("a clock time in the household's zone", () => {
+  it("is the instant it names, in winter and in summer", async () => {
+    const { zonedInstant } = await import("./dates");
+    expect(zonedInstant("2026-11-29", "10:00").toISOString()).toBe("2026-11-29T09:00:00.000Z");
+    expect(zonedInstant("2027-06-01", "00:30").toISOString()).toBe("2027-05-31T22:30:00.000Z");
+    // The morning the clocks go forward.
+    expect(zonedInstant("2027-03-28", "04:00").toISOString()).toBe("2027-03-28T02:00:00.000Z");
+  });
+});

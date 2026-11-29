@@ -6,12 +6,14 @@ import {
   oneLine,
   placed,
   type CalendarEvent,
+  type CalendarEventTime,
   type CalendarPerson,
   type CalendarRule,
   type CalendarView,
 } from "./calendar";
 import { formatTime, todayIso } from "./dates";
 import { noteParts, type NotePart } from "./event-notes";
+import { parseRepeat, repeatText } from "./event-repeat";
 import { firstName } from "./mcp-texts";
 
 export type EventPlace = {
@@ -61,45 +63,14 @@ function place(location: string | null): EventPlace | null {
   return rest ? { name: rest, rest: null, full } : null;
 }
 
-const WEEKDAYS: Record<string, string> = {
-  MO: "måndag",
-  TU: "tisdag",
-  WE: "onsdag",
-  TH: "torsdag",
-  FR: "fredag",
-  SA: "lördag",
-  SU: "söndag",
-};
 const OTHER_REPEAT = "Återkommande";
 
-/** Plain Swedish for the common rules, and "Återkommande" for every other. */
+const dayOf = (time: CalendarEventTime) => ("date" in time ? time.date : todayIso(new Date(time.dateTime)));
+
+/** How a series repeats, in plain Swedish; "Återkommande" for a rule the form cannot show. */
 export function repeatLabel({ lines, start }: CalendarRule): string {
-  const [line, ...more] = lines.filter((l) => !l.startsWith("EXDATE"));
-  if (!line?.startsWith("RRULE:") || more.length > 0) return OTHER_REPEAT;
-  const { FREQ, INTERVAL = "1", ...by } = Object.fromEntries(
-    line.slice("RRULE:".length).split(";").map((part) => part.split("=", 2) as [string, string]),
-  );
-  // Where a series ends, or its week begins, changes no word.
-  for (const key of ["COUNT", "UNTIL", "WKST"]) delete by[key];
-  /** Whether the rule narrows by these only, each to the shape given. */
-  const only = (allowed: Record<string, RegExp>) =>
-    Object.entries(by).every(([key, value]) => allowed[key]?.test(value));
-  if (FREQ === "WEEKLY" && only({ BYDAY: /^(MO|TU|WE|TH|FR|SA|SU)$/ })) {
-    if (INTERVAL === "2") return "Varannan vecka";
-    const day = "date" in start ? start.date : todayIso(new Date(start.dateTime));
-    const named = by.BYDAY;
-    const weekday = named ? WEEKDAYS[named] : dayText(day, day).split(" ")[0];
-    return INTERVAL === "1" ? `Varje ${weekday}` : OTHER_REPEAT;
-  }
-  if (INTERVAL !== "1") return OTHER_REPEAT;
-  if (FREQ === "DAILY" && only({})) return "Varje dag";
-  const monthDay = /^-?\d+$/;
-  const nthWeekday = /^-?\d(MO|TU|WE|TH|FR|SA|SU)$/;
-  if (FREQ === "MONTHLY" && Object.keys(by).length <= 1 && only({ BYMONTHDAY: monthDay, BYDAY: nthWeekday })) {
-    return "Varje månad";
-  }
-  if (FREQ === "YEARLY" && only({ BYMONTH: /^\d+$/, BYMONTHDAY: monthDay })) return "Varje år";
-  return OTHER_REPEAT;
+  const day = dayOf(start);
+  return repeatText(parseRepeat(lines, day), day);
 }
 
 const ANSWERS: Record<string, string> = { accepted: "Kommer", declined: "Kommer inte", tentative: "Kanske" };
