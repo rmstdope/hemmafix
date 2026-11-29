@@ -1,0 +1,149 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How does the header become the slim bar? · Each part&#39;s header stays at the top while the page scrolls</title>
+<style>
+  body{margin:0;padding:1px 8px;background:#f4f4f5}
+  .ux-page{max-width:980px;margin:14px auto 30px;background:#fff;border:1px solid #e4e4e7;border-radius:10px}
+  .ux-head,.ux-tabs,.ux-intro{font-family:system-ui,-apple-system,sans-serif;line-height:normal;text-align:left;color:#18181b}
+  .ux-head{padding:14px 16px 0}
+  .ux-work{font-size:12px;color:#71717a;text-transform:uppercase;letter-spacing:.04em}
+  .ux-heading{margin:2px 0 10px;font-size:19px}
+  .ux-tabrow{position:relative}
+  .ux-tabrow::before,.ux-tabrow::after{content:"";position:absolute;top:0;bottom:1px;width:44px;pointer-events:none;opacity:0}
+  .ux-tabrow::before{left:0;background:linear-gradient(to left,rgba(255,255,255,0),#fff)}
+  .ux-tabrow::after{right:0;background:linear-gradient(to right,rgba(255,255,255,0),#fff)}
+  .ux-tabrow.ux-more-left::before,.ux-tabrow.ux-more-right::after{opacity:1}
+  .ux-tabs{display:flex;gap:4px;border-bottom:1px solid #e4e4e7;padding:0 16px;overflow-x:auto}
+  .ux-tab{flex:none;border:0;border-radius:0;background:none;margin:0;font:inherit;font-size:14px;padding:8px 12px;color:#52525b;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+  .ux-tab[aria-selected="true"]{color:#18181b;border-bottom-color:#7c3aed;font-weight:600}
+  .ux-tag{display:inline-block;font-size:11px;border-radius:999px;padding:1px 7px;margin-left:6px;font-weight:600}
+  .ux-rec{background:#ede9fe;color:#5b21b6}
+  .ux-agreed{background:#dcfce7;color:#166534}
+  .ux-panel[hidden]{display:none!important}
+  .ux-intro{padding:12px 16px 4px}
+  .ux-name{margin:0;font-size:16px}
+  .ux-cost{margin:3px 0 0;font-size:13px;color:#52525b}
+  .ux-why{margin:3px 0 0;font-size:13px;color:#5b21b6}
+  .ux-draw{padding:12px 16px 16px}
+</style></head><body>
+
+<style>.pair{display:flex;flex-wrap:wrap;gap:16px;justify-content:center}
+.cap{font:600 12px system-ui;color:#666;text-align:center;margin:6px 0 0}
+.ph{width:300px;height:520px;border:1px solid #ccc;border-radius:22px;overflow:hidden;position:relative;font-family:system-ui,sans-serif;font-size:14px}
+.plain{background:#fafafa;color:#18181b}
+.sky{background:linear-gradient(#0f1e3d,#243b6b 60%,#3b5b8f);color:#f8fafc}
+.scroll{position:absolute;inset:0;padding:0 12px}
+.row{background:#fff;color:#18181b;border:1px solid #e4e4e7;border-radius:12px;padding:10px 12px;margin:8px 0}
+.row small{display:block;color:#71717a}
+.bar{position:absolute;left:0;right:0;top:0;padding:8px 12px 0;z-index:2}
+.t{display:flex;align-items:center;gap:6px;height:36px}
+.t b{font-size:16px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ic{width:32px;height:32px;border:1px solid currentColor;opacity:.75;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px}
+.av{width:30px;height:30px;border-radius:50%;background:#f59e0b;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600}
+.tabs{display:flex;background:#fff;color:#71717a;border-radius:12px 12px 0 0;border-bottom:1px solid #e4e4e7;margin-top:4px}
+.tabs span{flex:1;text-align:center;font-size:12px;padding:6px 0;line-height:1.2;border-bottom:2px solid transparent}
+.tabs span.on{border-color:#2563eb;color:#18181b;font-weight:700}
+.tabs i{display:block;font-style:normal;font-size:11px}
+.nav{position:absolute;left:0;right:0;bottom:0;height:52px;background:#fff;color:#71717a;border-top:1px solid #e4e4e7;display:flex;font-size:11px;z-index:3}
+.nav span{flex:1;display:flex;align-items:center;justify-content:center}
+.nav span.on{color:#2563eb;font-weight:600}
+.big h1{font-size:20px;margin:0}.big p{margin:0;font-size:13px;opacity:.7}
+
+.sc{position:absolute;inset:0 0 52px 0;overflow-y:auto}
+.hd{position:sticky;top:0;z-index:2;padding:8px 12px 6px;border-bottom:1px solid transparent}
+.hd .ttl{cursor:pointer;font-weight:600;margin:0}
+.hd .nm{font-size:13px;color:#71717a;overflow:hidden}
+.hint{text-align:center;font:13px system-ui;color:#666;margin:8px 0 0}
+.mB .hd{transition:background-color .2s,border-color .2s}
+.mB .ttl{transition:font-size .2s}.mB .nm{transition:height .2s,opacity .2s}
+.mB.slim .hd{background:rgba(250,250,250,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-color:rgba(0,0,0,.08)}
+.mB.slim .ttl{font-size:16px}.mB.slim .nm{height:0;opacity:0}
+.mB .ttl{font-size:20px}.mB .nm{height:18px}
+</style>
+<div class="ux-page">
+<header class="ux-head">
+<div class="ux-work">Each part&#39;s header stays at the top while the page scrolls</div>
+<h1 class="ux-heading">How does the header become the slim bar?</h1>
+</header>
+<div class="ux-tabrow"><div class="ux-tabs" role="tablist">
+<button type="button" class="ux-tab" role="tab" data-ux-tab="A" id="ux-tab-A" aria-controls="ux-panel-A" aria-selected="true" tabindex="0">A — Follows your finger<span class="ux-tag ux-rec">Recommended</span><span class="ux-tag ux-agreed">Agreed</span></button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="B" id="ux-tab-B" aria-controls="ux-panel-B" aria-selected="false" tabindex="-1">B — Snaps once you&#39;ve scrolled</button>
+</div></div>
+<section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+<div class="ux-intro">
+<h2 class="ux-name">A — Follows your finger<span class="ux-tag ux-rec">Recommended</span><span class="ux-tag ux-agreed">Agreed</span></h2>
+<p class="ux-cost">Halfway through a scroll the title can sit halfway between big and small.</p>
+<p class="ux-why">Recommended: It&#39;s the standard on phones (iOS large titles, Android collapsing bars), and it never jumps.</p>
+</div>
+<div class="ux-draw">
+<p style="font-family:system-ui">The title gets smaller and the home's name fades out in step with the scroll, over the first few centimetres.</p>
+<div class="pair"><div><div class="ph plain mA" id="Aph"><div class="sc" id="Asc"><div class="hd" id="Ahd"><div class="t" style="height:auto;align-items:flex-start"><div style="flex:1"><p class="ttl" id="Att" style="font-size:20px">Uppgifter</p><div class="nm" id="Anm" style="height:18px">Familjen Kurelid</div></div><span class="ic">≡</span><span class="av">H</span></div><div class="tabs"><span class="on">Nu<i>6</i></span><span>Imorgon<i>3</i></span><span>Ons<i>2</i></span><span>Tor<i>0</i></span><span>Senare<i>4</i></span></div></div><div style="padding:0 12px"><div class="row">Dammsuga<small>Vardagsrum</small></div><div class="row">Vattna blommor<small>Kök</small></div><div class="row">Byta lakan<small>Sovrum</small></div><div class="row">Torka av bänkar<small>Kök</small></div><div class="row">Tömma diskmaskinen<small>Kök</small></div><div class="row">Sortera tvätt<small>Tvättstuga</small></div><div class="row">Mata katten<small>Hall</small></div><div class="row">Ta ut soporna<small>Kök</small></div><div class="row">Dammtorka hyllor<small>Kontor</small></div><div class="row">Putsa spegeln<small>Badrum</small></div><div class="row">Vika tvätt<small>Sovrum</small></div><div class="row">Rensa kylen<small>Kök</small></div></div></div><div class="nav"><span class="on">Uppgifter</span><span>Listor</span><span>Kalender</span><span>Jag</span></div></div><p class="hint">Scroll inside the phone. Tap "Uppgifter" to jump back to the top.</p></div></div><script>(function(){var sc=document.getElementById('Asc'),hd=document.getElementById('Ahd'),tt=document.getElementById('Att'),nm=document.getElementById('Anm');
+sc.addEventListener('scroll',function(){var p=Math.min(1,sc.scrollTop/44);tt.style.fontSize=(20-4*p)+'px';nm.style.height=(18*(1-p))+'px';nm.style.opacity=1-p;
+hd.style.background='rgba(250,250,250,'+(0.72*p)+')';hd.style.backdropFilter=hd.style.webkitBackdropFilter='blur('+(14*p)+'px)';hd.style.borderBottomColor='rgba(0,0,0,'+(0.08*p)+')';});
+tt.addEventListener('click',function(){sc.scrollTo({top:0,behavior:'smooth'});});})();</script>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">B — Snaps once you&#39;ve scrolled</h2>
+<p class="ux-cost">A small jump that&#39;s easy to notice, every time you pass the point.</p>
+</div>
+<div class="ux-draw">
+<p style="font-family:system-ui">Nothing changes until you've scrolled past the home's name. Then the header switches to the slim bar in a quick fade.</p>
+<div class="pair"><div><div class="ph plain mB" id="Bph"><div class="sc" id="Bsc"><div class="hd" id="Bhd"><div class="t" style="height:auto;align-items:flex-start"><div style="flex:1"><p class="ttl" id="Btt" style="font-size:20px">Uppgifter</p><div class="nm" id="Bnm" style="height:18px">Familjen Kurelid</div></div><span class="ic">≡</span><span class="av">H</span></div><div class="tabs"><span class="on">Nu<i>6</i></span><span>Imorgon<i>3</i></span><span>Ons<i>2</i></span><span>Tor<i>0</i></span><span>Senare<i>4</i></span></div></div><div style="padding:0 12px"><div class="row">Dammsuga<small>Vardagsrum</small></div><div class="row">Vattna blommor<small>Kök</small></div><div class="row">Byta lakan<small>Sovrum</small></div><div class="row">Torka av bänkar<small>Kök</small></div><div class="row">Tömma diskmaskinen<small>Kök</small></div><div class="row">Sortera tvätt<small>Tvättstuga</small></div><div class="row">Mata katten<small>Hall</small></div><div class="row">Ta ut soporna<small>Kök</small></div><div class="row">Dammtorka hyllor<small>Kontor</small></div><div class="row">Putsa spegeln<small>Badrum</small></div><div class="row">Vika tvätt<small>Sovrum</small></div><div class="row">Rensa kylen<small>Kök</small></div></div></div><div class="nav"><span class="on">Uppgifter</span><span>Listor</span><span>Kalender</span><span>Jag</span></div></div><p class="hint">Scroll inside the phone. Tap "Uppgifter" to jump back to the top.</p></div></div><script>(function(){var sc=document.getElementById('Bsc'),ph=document.getElementById('Bph'),tt=document.getElementById('Btt'),tn=document.getElementById('Bnm');tt.style.fontSize='';tn.style.height='';
+sc.addEventListener('scroll',function(){ph.classList.toggle('slim',sc.scrollTop>44);});
+tt.addEventListener('click',function(){sc.scrollTo({top:0,behavior:'smooth'});});})();</script>
+</div>
+</section>
+</div>
+<script>
+// Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+(function(){
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'));
+  if (!tabs.length) return;
+  var row = tabs[0].parentNode, wrap = row.parentNode;
+  function selected(){ return tabs.findIndex(function(t){ return t.getAttribute('aria-selected') === 'true'; }); }
+  // A faded edge on whichever side has tabs out of view.
+  function fade(){
+    wrap.classList.toggle('ux-more-left', row.scrollLeft > 1);
+    wrap.classList.toggle('ux-more-right', row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+  }
+  // Scrolls the row alone: scrollIntoView would move the page too.
+  function reveal(tab){
+    var t = tab.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16;
+    else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16;
+    fade();
+  }
+  function select(i){
+    tabs.forEach(function(t, n){
+      t.setAttribute('aria-selected', n === i ? 'true' : 'false');
+      t.tabIndex = n === i ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i;
+    });
+    reveal(tabs[i]);
+  }
+  tabs.forEach(function(t, i){ t.addEventListener('click', function(){ select(i); }); });
+  document.addEventListener('keydown', function(e){
+    var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+    if (e.target.closest && e.target.closest('.ux-draw')) return;
+    e.preventDefault();
+    var focused = tabs.indexOf(document.activeElement) >= 0;
+    var i = (selected() + step + tabs.length) % tabs.length;
+    select(i);
+    if (focused) tabs[i].focus({preventScroll: true});
+  });
+  row.addEventListener('scroll', fade);
+  window.addEventListener('resize', fade);
+  window.addEventListener('load', function(){ reveal(tabs[selected()]); });
+  reveal(tabs[selected()]);
+})();
+</script></body></html>
