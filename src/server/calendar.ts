@@ -117,7 +117,10 @@ export async function calendarNeedsAccess(viewer: Viewer): Promise<boolean> {
   return !hasChangeScope(grant.scope);
 }
 
-/** The address Google preselects when the person is asked for access: the one they log in with. */
+/**
+ * The address of the person's own Google account, the one they log in with: Google preselects it
+ * when they are asked for access, and records it as the creator of what they create.
+ */
 export async function loginHintFor(viewer: Viewer): Promise<string | undefined> {
   const [row] = await db.select({ email: user.email }).from(user).where(eq(user.id, viewer.userId)).limit(1);
   return row?.email;
@@ -197,7 +200,12 @@ export async function readCalendar(
       return { calendarId, listed, all };
     });
     if (!read) return { state: "no-calendar", mayChange: hasChangeScope(grant.scope) };
-    const reading = { now, calendarId: read.calendarId, members: await membersOf(viewer.householdId) };
+    const reading = {
+      now,
+      calendarId: read.calendarId,
+      members: await membersOf(viewer.householdId),
+      viewerEmail: (await loginHintFor(viewer)) ?? "",
+    };
     return {
       state: "ok",
       mayChange: hasChangeScope(grant.scope),

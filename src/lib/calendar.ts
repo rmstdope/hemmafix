@@ -91,6 +91,8 @@ export type CalendarEvent = {
   /** The repeating event this is one occurrence of, and that one's rule when it could be read. */
   seriesId?: string | null;
   rule?: CalendarRule | null;
+  /** For a series that Hemmafix cut off from another: that first one's id. */
+  originSeriesId?: string | null;
 };
 
 export type CalendarPerson = { email: string | null; name: string | null };
@@ -131,6 +133,25 @@ function heading(day: string, today: string): CalendarDay["heading"] {
 const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
 export const oneLine = (text: string | null) => text?.replace(/\s+/g, " ").trim() ?? "";
 export const eventTitle = (event: CalendarEvent) => oneLine(event.title) || "(Ingen titel)";
+
+/** An event's days and clock times in the home's time zone, an all-day one ending on its last day. */
+export function eventTimes(start: CalendarEventTime, end: CalendarEventTime) {
+  if ("date" in start) {
+    const last = "date" in end ? addDays(end.date, -1) : start.date;
+    const endDate = last < start.date ? start.date : last;
+    // The times offered when Heldag is switched off.
+    return { allDay: true, startDate: start.date, startTime: "12:00", endDate, endTime: "13:00" };
+  }
+  const from = new Date(start.dateTime);
+  const to = new Date("dateTime" in end ? end.dateTime : start.dateTime);
+  return {
+    allDay: false,
+    startDate: todayIso(from),
+    startTime: formatTime(from),
+    endDate: todayIso(to),
+    endTime: formatTime(to),
+  };
+}
 
 /** An event placed in time: its first and last day, and what orders it within a day. */
 export function placed(event: CalendarEvent) {

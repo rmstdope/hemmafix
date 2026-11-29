@@ -12,6 +12,7 @@ import {
   type CalendarView,
 } from "./calendar";
 import { formatTime, todayIso } from "./dates";
+import { formFrom, type EventForm } from "./event-form";
 import { noteParts, type NotePart } from "./event-notes";
 import { parseRepeat, repeatText } from "./event-repeat";
 import { firstName } from "./mcp-texts";
@@ -36,6 +37,10 @@ export type EventDetails = {
   repeats: string | null;
   guests: EventGuest[];
   creator: string | null;
+  /** What the form starts from; only for the person who created the event. */
+  form: EventForm | null;
+  /** Whether Google mails someone else about a change or a removal. */
+  guestMail: boolean;
 };
 
 type Reading = {
@@ -43,6 +48,8 @@ type Reading = {
   /** The home's members, who go by their Hemmafix names. */
   members: readonly { name: string; email: string }[];
   calendarId: string;
+  /** The address of the viewer's own Google account. */
+  viewerEmail: string;
 };
 
 function when(event: CalendarEvent, today: string): string[] {
@@ -75,14 +82,20 @@ export function repeatLabel({ lines, start }: CalendarRule): string {
 
 const ANSWERS: Record<string, string> = { accepted: "Kommer", declined: "Kommer inte", tentative: "Kanske" };
 
-export function eventDetails(event: CalendarEvent, { now, members, calendarId }: Reading): EventDetails {
+/** Whether the person is who Google records as the event's creator. */
+export function isCreator(creator: CalendarPerson | null | undefined, email: string): boolean {
+  return Boolean(email) && creator?.email?.toLowerCase() === email.toLowerCase();
+}
+
+export function eventDetails(event: CalendarEvent, reading: Reading): EventDetails {
+  const { now, members, calendarId, viewerEmail } = reading;
   const atHome = new Map(members.map((m) => [m.email.toLowerCase(), firstName(m.name)]));
   const nameOf = ({ email, name }: CalendarPerson) =>
     (email ? atHome.get(email.toLowerCase()) : undefined) || oneLine(name) || email || null;
   const seriesId = event.seriesId ?? null;
   return {
     id: event.id,
-    seriesId,
+    seriesId: seriesId && (event.originSeriesId ?? seriesId),
     firstDay: placed(event).first,
     title: eventTitle(event),
     when: when(event, todayIso(now)),
@@ -96,6 +109,11 @@ export function eventDetails(event: CalendarEvent, { now, members, calendarId }:
       return name ? [{ name, answer: ANSWERS[guest.answer ?? ""] ?? "Har inte svarat" }] : [];
     }),
     creator: event.creator ? nameOf(event.creator) : null,
+    form: isCreator(event.creator, viewerEmail) ? formFrom(event) : null,
+    guestMail: (event.guests ?? []).some(
+      ({ resource, email }) =>
+        !resource && email !== calendarId && email?.toLowerCase() !== viewerEmail.toLowerCase(),
+    ),
   };
 }
 

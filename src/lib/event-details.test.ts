@@ -9,7 +9,7 @@ const members = [
   { name: "Anna Andersson", email: "Anna@Exempel.se" },
   { name: "Ola Andersson", email: "ola@exempel.se" },
 ];
-const details = (event: Partial<CalendarEvent>) =>
+const details = (event: Partial<CalendarEvent>, viewerEmail = "ola@exempel.se") =>
   eventDetails(
     {
       id: "e",
@@ -19,7 +19,7 @@ const details = (event: Partial<CalendarEvent>) =>
       end: { dateTime: "2026-11-29T11:00:00+01:00" },
       ...event,
     },
-    { now, members, calendarId: FAMILY },
+    { now, members, calendarId: FAMILY, viewerEmail },
   );
 const timed = (start: string, end: string) => details({ start: { dateTime: start }, end: { dateTime: end } }).when;
 /** `end` is exclusive, as Google gives it. */
@@ -38,6 +38,8 @@ describe("what the sheet of a bare event holds", () => {
       repeats: null,
       guests: [],
       creator: null,
+      form: null,
+      guestMail: false,
     });
   });
 
@@ -175,6 +177,29 @@ describe("who is invited, and who made it", () => {
   });
 });
 
+describe("what its creator may change", () => {
+  const creator = { email: "Ola@Exempel.se", name: null };
+
+  it("comes with the form's values, for the creator alone", () => {
+    expect(details({ creator }).form).toMatchObject({ title: "Simskola", startTime: "10:00" });
+    expect(details({ creator }, "anna@exempel.se").form).toBeNull();
+    expect(details({ creator: { email: null, name: "Ola Andersson" } }).form).toBeNull();
+    expect(details({}, "").form).toBeNull();
+  });
+
+  it("says whether anyone else is invited, and so gets a mail", () => {
+    const guest = (email: string, over = {}) => ({ email, name: null, answer: null, ...over });
+    const mail = (...guests: ReturnType<typeof guest>[]) => details({ creator, guests }).guestMail;
+    expect(mail()).toBe(false);
+    expect(mail(guest("ola@exempel.se"), guest(FAMILY), guest("rum@x.se", { resource: true }))).toBe(false);
+    expect(mail(guest("ola@exempel.se"), guest("anna@exempel.se"))).toBe(true);
+  });
+
+  it("goes by the first series for one that Hemmafix cut off from it", () => {
+    expect(details({ seriesId: "new", originSeriesId: "old" }).seriesId).toBe("old");
+  });
+});
+
 describe("the map a place opens", () => {
   const place = "Bad & Co, Gatan 1";
   const query = "Bad%20%26%20Co%2C%20Gatan%201";
@@ -209,6 +234,7 @@ describe("an open sheet after a new reading", () => {
     state: "ok",
     days: [],
     details: Object.fromEntries(events.map((e) => [e.id, e])),
+    mayChange: true,
   });
 
   it("shows what is there now", () => {
@@ -252,6 +278,6 @@ describe("an open sheet after a new reading", () => {
 
   it("closes when there is no calendar to read any more", () => {
     expect(nextSheet(sheet, { state: "needs-access" }, "s_1")).toBeNull();
-    expect(nextSheet(sheet, { state: "no-calendar" }, "s_1")).toBeNull();
+    expect(nextSheet(sheet, { state: "no-calendar", mayChange: true }, "s_1")).toBeNull();
   });
 });

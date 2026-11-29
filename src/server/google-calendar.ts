@@ -118,6 +118,7 @@ const eventAnswer = z.object({
   end: eventTime.optional(),
   description: z.string().optional(),
   recurringEventId: z.string().optional(),
+  extendedProperties: z.object({ private: z.record(z.string(), z.string()).optional() }).optional(),
   creator: z.object({ email: z.string().optional(), displayName: z.string().optional() }).optional(),
   attendees: z
     .array(
@@ -131,6 +132,9 @@ const eventAnswer = z.object({
     .optional(),
 });
 
+/** The private property of a series that Hemmafix cut off from another: the first one's id. */
+export const ORIGIN_PROPERTY = "hemmafixSeries";
+
 /** The event as the app knows it, or null for one that is cancelled. */
 function known(answer: z.infer<typeof eventAnswer>): CalendarEvent | null {
   const { id, status, summary, location, start, end, description, recurringEventId, creator, attendees } = answer;
@@ -143,6 +147,7 @@ function known(answer: z.infer<typeof eventAnswer>): CalendarEvent | null {
     end,
     description: description ?? null,
     seriesId: recurringEventId ?? null,
+    originSeriesId: answer.extendedProperties?.private?.[ORIGIN_PROPERTY] ?? null,
     creator: creator ? { email: creator.email ?? null, name: creator.displayName ?? null } : null,
     guests: (attendees ?? []).map((a) => ({
       email: a.email ?? null,
