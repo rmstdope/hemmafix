@@ -8,7 +8,17 @@ import { E2E_PORT } from "./env";
 export const FAMILY_CALENDAR = "family0123456789@group.calendar.google.com";
 
 type Time = { date: string } | { dateTime: string };
-export type GoogleEvent = { id: string; summary?: string; location?: string; start: Time; end: Time };
+export type GoogleEvent = {
+  id: string;
+  summary?: string;
+  location?: string;
+  description?: string;
+  recurringEventId?: string;
+  creator?: { email?: string; displayName?: string };
+  attendees?: { email?: string; displayName?: string; responseStatus?: string }[];
+  start: Time;
+  end: Time;
+};
 
 const offset = new Intl.DateTimeFormat("en-US", { timeZone: HOME_TIME_ZONE, timeZoneName: "longOffset" });
 /** `time` (hh:mm) on the day `days` from today, in the home's time zone. */
@@ -46,6 +56,8 @@ export function allDay(summary: string, days: number, length = 1, location?: str
 export async function startGoogle(events: GoogleEvent[] = []) {
   const google = {
     events,
+    /** The repeating events that occurrences name with `recurringEventId`. */
+    series: [] as { id: string; recurrence: string[]; start: Time }[],
     hasFamilyCalendar: true,
     /** Answers every request with a server error. */
     down: false,
@@ -58,7 +70,7 @@ export async function startGoogle(events: GoogleEvent[] = []) {
       }),
   };
   const server = createServer((request, response) => {
-    const { pathname } = new URL(request.url!, "http://google");
+    const { pathname, searchParams } = new URL(request.url!, "http://google");
     const answer = (status: number, body: unknown) => {
       response.writeHead(status, { "content-type": "application/json" });
       response.end(JSON.stringify(body));
@@ -75,8 +87,18 @@ export async function startGoogle(events: GoogleEvent[] = []) {
       const mine = { id: "someone@e2e.test" };
       return answer(200, { items: google.hasFamilyCalendar ? [mine, { id: FAMILY_CALENDAR }] : [mine] });
     }
-    if (pathname === `/calendar/v3/calendars/${encodeURIComponent(FAMILY_CALENDAR)}/events`) {
-      return answer(200, { items: google.events });
+    const events = `/calendar/v3/calendars/${encodeURIComponent(FAMILY_CALENDAR)}/events`;
+    if (pathname === events) {
+      // As Google does, only what reaches into the time asked about.
+      const moment = (t: Time) => Date.parse("date" in t ? t.date : t.dateTime);
+      const from = Date.parse(searchParams.get("timeMin")!);
+      const to = Date.parse(searchParams.get("timeMax")!);
+      return answer(200, { items: google.events.filter((e) => moment(e.end) >= from && moment(e.start) < to) });
+    }
+    if (pathname.startsWith(`${events}/`)) {
+      const id = decodeURIComponent(pathname.slice(events.length + 1));
+      const one = [...google.events, ...google.series].find((e) => e.id === id);
+      return one ? answer(200, one) : answer(404, {});
     }
     return answer(404, {});
   });

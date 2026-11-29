@@ -2,12 +2,14 @@
 // calendar.ts's. Every answer is checked before it is used.
 import "server-only";
 import { z } from "zod";
-import { hasCalendarScope, isFamilyCalendarId, type CalendarEvent } from "@/lib/calendar";
+import { hasCalendarScope, isFamilyCalendarId, type CalendarEvent, type CalendarRule } from "@/lib/calendar";
 
 /** Google no longer lets this grant read the calendar; the person has to give access again. */
 export class AccessWithdrawn extends Error {}
 /** Google did not take the access token; a new one may do. */
 export class AccessExpired extends Error {}
+/** Google holds no such thing (any more). */
+class NotFound extends Error {}
 
 const TIMEOUT_MS = 10_000;
 /** More pages than any family fills in two weeks; it stops a Google that never says "last page". */
@@ -66,7 +68,8 @@ async function get(accessToken: string, path: string, query: Record<string, stri
       throw new AccessWithdrawn("The token does not cover the calendar");
     }
   }
-  throw new Error(`Google Calendar answered ${response.status}`);
+  const Failure = response.status === 404 || response.status === 410 ? NotFound : Error;
+  throw new Failure(`Google Calendar answered ${response.status}`);
 }
 
 async function pages<T>(
@@ -111,7 +114,67 @@ const eventAnswer = z.object({
   // A cancelled event may come without its times.
   start: eventTime.optional(),
   end: eventTime.optional(),
+  description: z.string().optional(),
+  recurringEventId: z.string().optional(),
+  creator: z.object({ email: z.string().optional(), displayName: z.string().optional() }).optional(),
+  attendees: z
+    .array(
+      z.object({
+        email: z.string().optional(),
+        displayName: z.string().optional(),
+        resource: z.boolean().optional(),
+        responseStatus: z.string().optional(),
+      }),
+    )
+    .optional(),
 });
+
+/** The event as the app knows it, or null for one that is cancelled. */
+function known(answer: z.infer<typeof eventAnswer>): CalendarEvent | null {
+  const { id, status, summary, location, start, end, description, recurringEventId, creator, attendees } = answer;
+  if (status === "cancelled" || !start || !end) return null;
+  return {
+    id,
+    title: summary ?? null,
+    location: location ?? null,
+    start,
+    end,
+    description: description ?? null,
+    seriesId: recurringEventId ?? null,
+    creator: creator ? { email: creator.email ?? null, name: creator.displayName ?? null } : null,
+    guests: (attendees ?? []).map((a) => ({
+      email: a.email ?? null,
+      name: a.displayName ?? null,
+      answer: a.responseStatus ?? null,
+      resource: a.resource ?? false,
+    })),
+  };
+}
+
+const eventsPath = (calendarId: string) => `/calendars/${encodeURIComponent(calendarId)}/events`;
+
+async function getOne<T>(accessToken: string, calendarId: string, id: string, shape: z.ZodType<T>): Promise<T | null> {
+  try {
+    return shape.parse(await get(accessToken, `${eventsPath(calendarId)}/${encodeURIComponent(id)}`, {}));
+  } catch (error) {
+    if (error instanceof NotFound) return null;
+    throw error;
+  }
+}
+
+/** One event by its id, or null when it is deleted. */
+export async function getEvent(accessToken: string, calendarId: string, id: string): Promise<CalendarEvent | null> {
+  const answer = await getOne(accessToken, calendarId, id, eventAnswer);
+  return answer && known(answer);
+}
+
+const seriesAnswer = z.object({ recurrence: z.array(z.string()), start: eventTime });
+
+/** How a repeating event repeats, or null when Google holds no such series. */
+export async function getRule(accessToken: string, calendarId: string, seriesId: string): Promise<CalendarRule | null> {
+  const answer = await getOne(accessToken, calendarId, seriesId, seriesAnswer);
+  return answer && { lines: answer.recurrence, start: answer.start };
+}
 
 /** The calendar's events between `from` and `to`, each repetition on its own. */
 export async function listEvents(
@@ -122,13 +185,9 @@ export async function listEvents(
 ): Promise<CalendarEvent[]> {
   const events = await pages(
     accessToken,
-    `/calendars/${encodeURIComponent(calendarId)}/events`,
+    eventsPath(calendarId),
     { singleEvents: "true", orderBy: "startTime", maxResults: "2500", timeMin: from, timeMax: to },
     eventAnswer,
   );
-  return events.flatMap(({ id, status, summary, location, start, end }) =>
-    status !== "cancelled" && start && end
-      ? [{ id, title: summary ?? null, location: location ?? null, start, end }]
-      : [],
-  );
+  return events.flatMap((answer) => known(answer) ?? []);
 }

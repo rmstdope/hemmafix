@@ -1,6 +1,7 @@
 // The Kalender part: what Google's events look like on the page, and the access that reading
 // them takes. Pure: the server reads Google (src/server/calendar.ts) and the browser only shows.
 import { addDays, formatTime, todayIso } from "./dates";
+import type { EventDetails } from "./event-details";
 
 /** Read only: Hemmafix never asks for more. */
 export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.readonly";
@@ -45,7 +46,19 @@ export type CalendarEvent = {
   location: string | null;
   start: CalendarEventTime;
   end: CalendarEventTime;
+  description?: string | null;
+  guests?: CalendarGuest[];
+  creator?: CalendarPerson | null;
+  /** The repeating event this is one occurrence of, and that one's rule when it could be read. */
+  seriesId?: string | null;
+  rule?: CalendarRule | null;
 };
+
+export type CalendarPerson = { email: string | null; name: string | null };
+/** `answer` is Google's `responseStatus`; a `resource` is a meeting room. */
+export type CalendarGuest = CalendarPerson & { answer: string | null; resource?: boolean };
+/** A series' recurrence lines (RFC 5545) and when its first occurrence starts. */
+export type CalendarRule = { lines: string[]; start: CalendarEventTime };
 
 export type CalendarCard = { id: string; title: string; line: string; ended: boolean };
 
@@ -56,23 +69,30 @@ export type CalendarView =
   | { state: "needs-access" }
   | { state: "no-calendar" }
   | { state: "unreachable" }
-  | { state: "ok"; days: CalendarDay[] };
+  /** `details` is what each event's sheet shows, by event id. */
+  | { state: "ok"; days: CalendarDay[]; details: Record<string, EventDetails> };
 
 const longDate = new Intl.DateTimeFormat("sv-SE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
-function heading(day: string, today: string): CalendarDay["heading"] {
+/** "söndag 29 november", with the year when it is not today's. */
+export function dayText(day: string, today: string): string {
   const year = day.slice(0, 4);
-  const text = longDate.format(new Date(`${day}T00:00:00Z`)) + (year === today.slice(0, 4) ? "" : ` ${year}`);
+  return longDate.format(new Date(`${day}T00:00:00Z`)) + (year === today.slice(0, 4) ? "" : ` ${year}`);
+}
+
+function heading(day: string, today: string): CalendarDay["heading"] {
+  const text = dayText(day, today);
   if (day === today) return { lead: "Idag", rest: text };
   if (day === addDays(today, 1)) return { lead: "Imorgon", rest: text };
   return { lead: text.charAt(0).toUpperCase() + text.slice(1), rest: null };
 }
 
 const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
-const oneLine = (text: string | null) => text?.replace(/\s+/g, " ").trim() ?? "";
+export const oneLine = (text: string | null) => text?.replace(/\s+/g, " ").trim() ?? "";
+export const eventTitle = (event: CalendarEvent) => oneLine(event.title) || "(Ingen titel)";
 
 /** An event placed in time: its first and last day, and what orders it within a day. */
-function placed(event: CalendarEvent) {
+export function placed(event: CalendarEvent) {
   if ("date" in event.start) {
     const first = event.start.date;
     const end = "date" in event.end ? addDays(event.end.date, -1) : first;
@@ -103,7 +123,7 @@ export function agenda(events: CalendarEvent[], now: Date): CalendarDay[] {
   const today = todayIso(now);
   const final = addDays(today, CALENDAR_DAYS);
   const all = events
-    .map((event) => ({ event, title: oneLine(event.title) || "(Ingen titel)", ...placed(event) }))
+    .map((event) => ({ event, title: eventTitle(event), ...placed(event) }))
     .sort(
       (a, b) => Number(b.allDay) - Number(a.allDay) || a.startsAt - b.startsAt || byTitle.compare(a.title, b.title),
     );
