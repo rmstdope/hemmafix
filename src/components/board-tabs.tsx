@@ -3,6 +3,7 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { TAB_KEYS, type BoardTab, type TabKey } from "@/lib/board-tabs";
 import { cn } from "@/lib/utils";
+import { UnderBar } from "./part-bar";
 
 /**
  * The five tabs of the board and their lists. The server renders every list; this only shows one.
@@ -54,45 +55,47 @@ export function BoardTabs({
 
   return (
     <>
-      <div role="tablist" aria-label="Uppgifter" onKeyDown={onKeyDown} className="sky-box mb-3 flex rounded-t-xl border-b">
-        {tabs.map((t) => {
-          const selected = t.key === current;
-          return (
-            <button
-              key={t.key}
-              ref={(el) => {
-                refs.current[t.key] = el;
-              }}
-              type="button"
-              role="tab"
-              id={`tab-${t.key}`}
-              aria-selected={selected}
-              aria-controls={`panel-${t.key}`}
-              aria-label={t.ariaLabel}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => choose(t.key)}
-              className={cn(
-                "flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center border-b-2 px-0 text-[13px] leading-tight text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                selected ? "border-primary font-bold text-foreground" : "border-transparent",
-              )}
-            >
-              <span className="max-w-full truncate">{t.name}</span>
-              <span
-                aria-hidden
-                data-lit={t.key === lit ? "" : undefined}
+      <UnderBar shows={current}>
+        <div role="tablist" aria-label="Uppgifter" onKeyDown={onKeyDown} className="sky-box flex rounded-t-xl border-b">
+          {tabs.map((t) => {
+            const selected = t.key === current;
+            return (
+              <button
+                key={t.key}
+                ref={(el) => {
+                  refs.current[t.key] = el;
+                }}
+                type="button"
+                role="tab"
+                id={`tab-${t.key}`}
+                aria-selected={selected}
+                aria-controls={`panel-${t.key}`}
+                aria-label={t.ariaLabel}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => choose(t.key)}
                 className={cn(
-                  "rounded px-1 text-xs font-semibold transition-colors",
-                  t.overdue ? "text-destructive" : t.count === 0 ? "text-muted-foreground/50" : "text-muted-foreground",
-                  t.key === lit && "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-200",
+                  "flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center border-b-2 px-0 text-[13px] leading-tight text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                  selected ? "border-primary font-bold text-foreground" : "border-transparent",
                 )}
               >
-                {t.count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      {underTabs}
+                <span className="max-w-full truncate">{t.name}</span>
+                <span
+                  aria-hidden
+                  data-lit={t.key === lit ? "" : undefined}
+                  className={cn(
+                    "rounded px-1 text-xs font-semibold transition-colors",
+                    t.overdue ? "text-destructive" : t.count === 0 ? "text-muted-foreground/50" : "text-muted-foreground",
+                    t.key === lit && "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-200",
+                  )}
+                >
+                  {t.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {underTabs}
+      </UnderBar>
       {tabs.map((t) => (
         <div key={t.key} role="tabpanel" id={`panel-${t.key}`} aria-labelledby={`tab-${t.key}`} hidden={t.key !== current}>
           {panels[t.key]}

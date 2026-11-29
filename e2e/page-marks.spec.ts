@@ -11,7 +11,7 @@ import { expect, test } from "./support/test";
 // it. Every mark such a selector reads must therefore come off the page when it is left.
 
 /** Every attribute a `:has()` in globals.css reads. */
-const MARKS = ["data-look-own", "data-look-own-coin", "data-look-scope", "data-parts-bar"];
+const MARKS = ["data-look-own", "data-look-own-coin", "data-look-scope", "data-part-bar", "data-parts-bar"];
 
 /** How many elements carry each mark, those of hidden pages included. */
 const marked = (page: Page) =>
@@ -39,7 +39,7 @@ test("a page left by soft navigation stops matching every page-wide mark", async
   await db.insert(lookPurchase).values({ householdId: m!.householdId, userId: anna.id, kind: "coin", key: "silver", price: 100 });
   await db.update(membership).set({ coinLook: "silver" }).where(eq(membership.userId, anna.id));
   const bar = test.info().project.name === "mobile" ? "4rem" : "0px";
-  const onAPart = { "data-look-own": 1, "data-look-own-coin": 1, "data-look-scope": 1, "data-parts-bar": 1 };
+  const onAPart = { "data-look-own": 1, "data-look-own-coin": 1, "data-look-scope": 1, "data-part-bar": 1, "data-parts-bar": 1 };
 
   // No live updates: a refresh still on its way when the session ends, below, would redirect
   // before the press.
@@ -55,7 +55,7 @@ test("a page left by soft navigation stops matching every page-wide mark", async
   await chooseFromMenu(page, "Hemmet");
   await expect(page.getByRole("heading", { name: "Hemmet" })).toBeVisible();
   await expect(page.locator('[data-look-own="jul"]')).toHaveCount(1);
-  await expect.poll(() => marked(page)).toEqual({ ...onAPart, "data-parts-bar": 0 });
+  await expect.poll(() => marked(page)).toEqual({ ...onAPart, "data-part-bar": 0, "data-parts-bar": 0 });
   expect(await barHeight(page)).toBe("0px");
   // Hemmet's strip, and the left page's strip and bar.
   await expect(tabBars(page)).toHaveCount(3);

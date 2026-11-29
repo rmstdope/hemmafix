@@ -246,7 +246,7 @@ test("scrolled down on a phone, no pill shows the badge's coins while its card i
   await page.goto("/");
   await expect(pill(page)).toHaveText("0");
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await expect(pill(page)).not.toBeInViewport();
+  await expect(pill(page)).toBeInViewport({ ratio: 1 });
   const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.request().headers()["next-action"] !== undefined);
   await tick(page, "Syssla 14");
 

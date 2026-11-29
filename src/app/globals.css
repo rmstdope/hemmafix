@@ -162,6 +162,22 @@
 }
 
 /*
+ * A part's header stays at the top while the page scrolls (components/part-bar.tsx). One frosted
+ * layer lies behind it and whatever stays with it; on a computer the strip across the top stays
+ * too, where there is such a header.
+ */
+.bar-frost {
+  background-color: color-mix(in srgb, var(--background) 72%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent);
+  backdrop-filter: blur(14px);
+}
+body:has([data-part-bar]) [data-top-strip] {
+  position: sticky;
+  top: 0;
+  z-index: 35;
+}
+
+/*
  * A bought theme (src/lib/looks.ts) recolours the person's own screens: buttons, the lit tab and
  * switch, focus rings. LookScope marks the page with data-look-own; `data-look-theme` draws a theme
  * on its own, for the preview. "svart" is the app's own look: the page sets nothing for it, but its
@@ -251,6 +267,10 @@
   }
   .sky-line {
     border-color: rgb(255 255 255 / 0.2);
+  }
+  .bar-frost {
+    background-color: color-mix(in srgb, var(--sky) 55%, transparent);
+    border-color: rgb(255 255 255 / 0.15);
   }
   .sky-lit {
     background-color: var(--primary);

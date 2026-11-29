@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, useTransition, type ReactNode } fro
 import { activeFilters, boardQuery, parseTab } from "@/lib/board-tabs";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "./page-header";
+import { useBarSlim } from "./part-bar";
 import { RoomOptions } from "./room-options";
 import { floorLabel } from "@/lib/floors";
 
@@ -68,7 +69,8 @@ function useGo(initial: { place: string; vem: string }) {
 
 /**
  * The page header with the filter button beside the member's picture, and the panel that folds
- * open under it. Picks apply at once; Esc or the button closes the panel.
+ * open under it. Picks apply at once; Esc or the button closes the panel. Opened from the slim
+ * bar, the panel floats under it instead, over the tabs, until the header is full again.
  */
 export function FilterHeader(props: Props & { title: string; subtitle?: string; children?: ReactNode }) {
   const { floors, rooms, members, currentUserId, title, subtitle, children } = props;
@@ -76,10 +78,22 @@ export function FilterHeader(props: Props & { title: string; subtitle?: string; 
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const panelId = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  const slim = useBarSlim();
+  // Asked for from the slim bar, so that is where it shows while the header is slim.
+  const [fromBar, setFromBar] = useState(false);
+  const floating = open && fromBar && slim;
   const count = (current.place ? 1 : 0) + (current.vem ? 1 : 0);
   const close = () => {
     setOpen(false);
     button.current?.focus();
+  };
+  const press = () => {
+    // A panel that opened in the page and has scrolled under the bar is asked for again.
+    const outOfSight = () => panel.current!.getBoundingClientRect().top < button.current!.getBoundingClientRect().bottom;
+    if (open && !(slim && !fromBar && outOfSight())) return close();
+    setFromBar(slim);
+    setOpen(true);
   };
   // Esc closes the panel wherever focus is.
   useEffect(() => {
@@ -92,7 +106,7 @@ export function FilterHeader(props: Props & { title: string; subtitle?: string; 
   }, [open]);
 
   return (
-    <div>
+    <>
       <PageHeader title={title} subtitle={subtitle} lowered>
         <button
           ref={button}
@@ -100,7 +114,7 @@ export function FilterHeader(props: Props & { title: string; subtitle?: string; 
           aria-label={count > 0 ? `Filtrera, ${count} filter på` : "Filtrera"}
           aria-expanded={open}
           aria-controls={panelId}
-          onClick={() => (open ? close() : setOpen(true))}
+          onClick={press}
           className={cn(
             "on-sky-muted sky-toggle relative flex size-11 items-center justify-center rounded-lg border outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
             open ? "border-foreground bg-foreground text-background" : "text-muted-foreground",
@@ -119,11 +133,18 @@ export function FilterHeader(props: Props & { title: string; subtitle?: string; 
         {children}
       </PageHeader>
       <div
+        ref={panel}
         id={panelId}
         role="group"
         aria-label="Filter"
         hidden={!open}
-        className={cn("sky-box mb-3 space-y-3 rounded-xl border bg-muted/40 p-3 shadow-sm", pending && "opacity-60")}
+        className={cn(
+          "sky-box space-y-3 rounded-xl border p-3",
+          floating
+            ? "fixed inset-x-4 top-(--bar-under) z-[36] mx-auto max-h-[calc(100dvh-var(--bar-under)-var(--parts-bar-h)-env(safe-area-inset-bottom)-1rem)] max-w-[40rem] overflow-y-auto bg-card shadow-lg"
+            : "mb-3 bg-muted/40 shadow-sm",
+          pending && "opacity-60",
+        )}
       >
         <label className="block space-y-1 text-xs text-muted-foreground">
           <span>Rum</span>
@@ -155,7 +176,7 @@ export function FilterHeader(props: Props & { title: string; subtitle?: string; 
           </div>
         ) : null}
       </div>
-    </div>
+    </>
   );
 }
 
@@ -166,7 +187,7 @@ export function FilterChips(props: Props) {
   const chips = activeFilters(current, w);
   if (chips.length === 0) return null;
   return (
-    <ul className="mb-3 flex flex-wrap gap-2" aria-label="Filter på">
+    <ul className="flex flex-wrap gap-2" aria-label="Filter på">
       {chips.map((c) => (
         <li key={c.kind} className="sky-box flex items-center gap-1 rounded-full border bg-muted/40 py-0.5 pr-0.5 pl-3 text-sm">
           {c.text}

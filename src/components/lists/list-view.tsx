@@ -32,6 +32,7 @@ import { cn } from "@/lib/utils";
 import { takeFocus } from "./focus-new";
 import { Menu } from "./menu";
 import { Modal } from "@/components/modal";
+import { PartBar, PartTitle } from "@/components/part-bar";
 import { useHydrated } from "./use-hydrated";
 import { NameDialog } from "./name-dialog";
 import type { ShareChoice } from "./sharing-picker";
@@ -176,7 +177,7 @@ export function ListView({
   return (
     <div data-hydrated={hydrated}>
       {/* Who sees the list has a row of its own under the name, so ⋯ stays on the name's row and comes first for Tab. */}
-      <header className="mb-4 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1">
+      <PartBar className="mb-4 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1">
         <Link
           href="/listor"
           aria-label="Tillbaka"
@@ -184,7 +185,7 @@ export function ListView({
         >
           <ArrowLeft className="size-5" />
         </Link>
-        <h1 className="on-sky min-w-0 text-xl font-semibold break-words">{list.name}</h1>
+        <PartTitle name={list.name} className="break-words" />
         <Menu
           triggerRef={more}
           label={`Mer för ${list.name}`}
@@ -198,7 +199,7 @@ export function ListView({
         >
           <MoreHorizontal className="size-5" />
         </Menu>
-        <p className="on-sky-muted col-span-2 col-start-2 flex items-start gap-1.5 text-sm text-muted-foreground">
+        <p data-bar-fold className="on-sky-muted col-span-2 col-start-2 flex items-start gap-1.5 text-sm text-muted-foreground">
           {list.privacy ? (
             <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
           ) : (
@@ -218,7 +219,7 @@ export function ListView({
             )}
           </span>
         </p>
-      </header>
+      </PartBar>
 
       <input
         ref={input}
