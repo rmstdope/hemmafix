@@ -67,7 +67,12 @@ export function Sheet({
     dialog.showModal();
     const opener = returnFocusTo.current;
     focusRef?.current?.focus();
+    // Set from here, so that it comes off also when the page is left with the sheet open.
+    const page = document.documentElement.style;
+    const overflow = page.overflow;
+    if (keepScroll) page.overflow = "hidden";
     return () => {
+      page.overflow = overflow;
       dialog.close();
       opener?.focus({ preventScroll: keepScroll });
     };
@@ -92,7 +97,6 @@ export function Sheet({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      data-keep-scroll={keepScroll || undefined}
       onCancel={(e) => {
         e.preventDefault();
         onClose();

@@ -32,6 +32,9 @@ export function CalendarView({ loginHint }: { loginHint?: string }) {
   /** The card that opened the sheet. */
   const opener = useRef<HTMLButtonElement | null>(null);
 
+  // A page that is left is kept, hidden: its sheet must not be waiting on the way back.
+  useEffect(() => () => setSheet(null), []);
+
   const shownId = sheet?.details.id;
   useEffect(() => {
     const closed = openId.current;

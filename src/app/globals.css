@@ -11,11 +11,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* A sheet that keeps the page's place (`keepScroll`): the page behind does not move. */
-html:has(dialog[data-keep-scroll][open]) {
-  overflow: hidden;
-}
-
 /* A page header's width, registered so that `100cqw` is resolved where it is set (against the
    header) and inherited as a length into the containers further in (PageHeader). */
 @property --header-w {

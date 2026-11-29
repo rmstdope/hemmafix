@@ -179,6 +179,26 @@ test("closing the sheet leaves the list where it was and gives the card focus ag
   }
 });
 
+test("leaving Kalender with a sheet open leaves nothing of it behind", async ({ page, context, google }) => {
+  google.events = Array.from({ length: 14 }, (_, i) => timed(`Träning ${i + 1}`, i + 1, "18:00", "19:00"));
+  const me = await logIn(context, "anna", "adult");
+  await grantCalendar(me.id);
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Delar" }).getByRole("link", { name: "Kalender" }).click();
+  await card(page, "Träning 1 18:00").click();
+  await expect(sheet(page)).toBeVisible();
+
+  // The browser's own back button, which the sheet cannot cover.
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Uppgifter" })).toBeVisible();
+  await expect(page.locator("html")).not.toHaveCSS("overflow", "hidden");
+  await page.goForward();
+  await expect(card(page, "Träning 14")).toBeVisible();
+  await expect(sheet(page)).toHaveCount(0);
+  await page.mouse.wheel(0, 600);
+  await expect.poll(() => scrolled(page)).toBeGreaterThan(0);
+});
+
 test("the cards and the sheet work from the keyboard", async ({ page, context, google }) => {
   google.events = [
     { ...swimming(), attendees: guests(6) },
