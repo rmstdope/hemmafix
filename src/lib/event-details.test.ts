@@ -158,6 +158,8 @@ describe("who is invited, and who made it", () => {
         { email: null, name: null, answer: "accepted" },
         { email: "rum@resource.calendar.google.com", name: "Rum", answer: "accepted", resource: true },
         { email: FAMILY, name: "Familjen", answer: "accepted" },
+        { email: FAMILY.toUpperCase(), name: "Familjen", answer: "declined" },
+        { email: null, name: "Familjen Kurelid", answer: "declined", self: true },
       ],
     });
     expect(event.guests).toEqual([
@@ -192,6 +194,7 @@ describe("what its creator may change", () => {
     const mail = (...guests: ReturnType<typeof guest>[]) => details({ creator, guests }).guestMail;
     expect(mail()).toBe(false);
     expect(mail(guest("ola@exempel.se"), guest(FAMILY), guest("rum@x.se", { resource: true }))).toBe(false);
+    expect(mail(guest(FAMILY.toUpperCase()), guest("familjen@x.se", { self: true }))).toBe(false);
     expect(mail(guest("ola@exempel.se"), guest("anna@exempel.se"))).toBe(true);
   });
 

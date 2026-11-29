@@ -146,6 +146,7 @@ const eventAnswer = z.object({
         email: z.string().optional(),
         displayName: z.string().optional(),
         resource: z.boolean().optional(),
+        self: z.boolean().optional(),
         responseStatus: z.string().optional(),
       }),
     )
@@ -171,6 +172,7 @@ function known(answer: z.infer<typeof eventAnswer>): CalendarEvent | null {
       name: a.displayName ?? null,
       answer: a.responseStatus ?? null,
       resource: a.resource ?? false,
+      self: a.self ?? false,
     })),
   };
 }

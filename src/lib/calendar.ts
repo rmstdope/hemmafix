@@ -96,8 +96,11 @@ export type CalendarEvent = {
 };
 
 export type CalendarPerson = { email: string | null; name: string | null };
-/** `answer` is Google's `responseStatus`; a `resource` is a meeting room. */
-export type CalendarGuest = CalendarPerson & { answer: string | null; resource?: boolean };
+/**
+ * `answer` is Google's `responseStatus`; a `resource` is a meeting room; `self` is the calendar the
+ * event was read from, whatever form Google gives its address in.
+ */
+export type CalendarGuest = CalendarPerson & { answer: string | null; resource?: boolean; self?: boolean };
 /** A series' recurrence lines (RFC 5545) and when its first occurrence starts. */
 export type CalendarRule = { lines: string[]; start: CalendarEventTime };
 
