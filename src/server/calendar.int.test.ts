@@ -376,6 +376,21 @@ describe("what an event's sheet shows", () => {
     expect(await repeats()).toEqual(["Återkommande", "Återkommande"]);
   });
 
+  it("waits a minute before asking again for a series it could not read", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    await grant("anna");
+    google.events = () => twice("seg");
+    google.event = () => ({ status: 500, body: {} });
+    await readCalendar(anna, AT);
+    google.event = () => series("RRULE:FREQ=DAILY");
+
+    expect(await repeats()).toEqual(["Återkommande", "Återkommande"]);
+    expect(asked("/events/seg")).toHaveLength(1);
+    vi.setSystemTime(new Date(NOW.getTime() + 61_000));
+    expect(await repeats()).toEqual(["Varje dag", "Varje dag"]);
+  });
+
   it("asks for access again when the series is refused for lack of it", async () => {
     await grant("anna");
     google.events = () => twice("nekad");

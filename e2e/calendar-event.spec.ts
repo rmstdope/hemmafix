@@ -195,6 +195,8 @@ test("leaving Kalender with a sheet open leaves nothing of it behind", async ({ 
   await page.goForward();
   await expect(card(page, "Träning 14")).toBeVisible();
   await expect(sheet(page)).toHaveCount(0);
+  // Nor is focus moved there without being asked.
+  await expect(card(page, "Träning 1 18:00")).not.toBeFocused();
   await page.mouse.wheel(0, 600);
   await expect.poll(() => scrolled(page)).toBeGreaterThan(0);
 });
@@ -250,6 +252,13 @@ test("a change in Google shows in the open sheet, and so does a deletion", async
   await expect(page.getByRole("main").getByText("Kunde inte hämta kalendern")).toBeVisible(LIVE);
   await expect(sheet(page).getByText("Planen")).toBeVisible();
   google.down = false;
+
+  // Moved to another day, so the card that opened the sheet is drawn anew: focus goes to it.
+  google.events = [{ ...timed("Fotboll", 3, "18:00", "19:00", "Planen"), id: training.id }];
+  await expect(sheet(page).getByText(day(3), { exact: true })).toBeVisible(LIVE);
+  await close(page).click();
+  await expect(card(page, "Fotboll")).toBeFocused();
+  await card(page, "Fotboll").click();
 
   // Moved past the days that are listed, which is a change and no deletion.
   google.events = [{ ...timed("Innebandy", 40, "18:00", "19:00", "Hallen"), id: training.id }];

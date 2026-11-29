@@ -97,6 +97,7 @@ export function Sheet({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
+      data-keep-scroll={keepScroll || undefined}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -104,7 +105,7 @@ export function Sheet({
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-background p-0 text-foreground shadow-lg backdrop:bg-black/45 max-sm:mx-0 max-sm:mt-auto max-sm:mb-0 max-sm:max-h-[92dvh] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl bg-background p-0 text-foreground shadow-lg backdrop:bg-black/45 max-sm:mx-0 max-sm:mt-auto max-sm:mb-0 max-sm:max-h-[92dvh] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none data-keep-scroll:overscroll-contain"
     >
       <div className="p-4">
         <div onTouchStart={start} onTouchMove={move} onTouchEnd={() => (dragFrom.current = null)} className={`-mx-4 -mt-4 px-4 pt-2 sm:hidden ${dragZone}`}>

@@ -233,6 +233,14 @@ describe("an open sheet after a new reading", () => {
     expect(nextSheet(sheet, ok(later), "s_1")).toEqual({ details: open, deleted: true });
   });
 
+  it("follows it into the new series that an edit of this and the following ones makes", () => {
+    const split = details({ id: "s_R20261129T090000_2", seriesId: "s_R20261129T090000" });
+    expect(nextSheet(sheet, ok(split), "s_1")).toEqual({ details: split, deleted: false });
+    // And from one such series into the next.
+    const again = details({ id: "s_R20261129T100000_3", seriesId: "s_R20261129T100000" });
+    expect(nextSheet({ details: split, deleted: false }, ok(again), split.id)).toEqual({ details: again, deleted: false });
+  });
+
   it("does not mistake another one-off event on the day for it", () => {
     const single = { details: details({}), deleted: false };
     expect(nextSheet(single, ok(details({ id: "other" })), "e")).toEqual({ ...single, deleted: true });

@@ -115,9 +115,17 @@ export async function loginHintFor(viewer: Viewer): Promise<string | undefined> 
 
 /** How long a series' rule is used before Google is asked again. */
 const RULE_MS = 5 * 60_000;
+/** How long before a rule that could not be read is asked for again. */
+const RETRY_RULE_MS = 60_000;
 /** More series than a home has; reaching it starts over. */
 const MAX_RULES = 500;
-const rules = new Map<string, { rule: CalendarRule; until: number }>();
+const rules = new Map<string, { rule: CalendarRule | null; until: number }>();
+
+function keep(key: string, rule: CalendarRule | null, ms: number) {
+  if (rules.size >= MAX_RULES) rules.clear();
+  rules.set(key, { rule, until: Date.now() + ms });
+  return rule;
+}
 
 /**
  * How a series repeats, read once in a while: every open page reads the calendar often, and the
@@ -130,14 +138,11 @@ async function ruleOf(token: string, calendar: string, series: string, fresh: bo
   if (!fresh && kept && Date.now() < kept.until) return kept.rule;
   try {
     const rule = await getRule(token, calendar, series);
-    if (!rule) return null;
-    if (rules.size >= MAX_RULES) rules.clear();
-    rules.set(key, { rule, until: Date.now() + RULE_MS });
-    return rule;
+    return keep(key, rule, rule ? RULE_MS : RETRY_RULE_MS);
   } catch (error) {
     if (error instanceof AccessWithdrawn || error instanceof AccessExpired) throw error;
     logFailure(error);
-    return kept?.rule ?? null;
+    return keep(key, kept?.rule ?? null, RETRY_RULE_MS);
   }
 }
 

@@ -143,6 +143,9 @@ export function mapLink(place: string, { userAgent, maxTouchPoints }: Device): {
 
 export type OpenSheet = { details: EventDetails; deleted: boolean };
 
+/** An edit of "this and the following events" gives them a series of their own, `<id>_R<time>`. */
+const originalSeries = (seriesId: string) => seriesId.replace(/_R\d{8}(T\d{6}Z?)?$/, "");
+
 /**
  * What an open sheet shows after a new reading, or null when it is to close. `asked` is the event
  * the reading looked up by itself, if any: only then does its absence mean that it is deleted.
@@ -155,7 +158,9 @@ export function nextSheet(sheet: OpenSheet, view: CalendarView, asked: string | 
     view.details[id] ??
     // A series whose time is changed gets new ids; the same day's occurrence is the same event.
     (seriesId
-      ? Object.values(view.details).find((e) => e.seriesId === seriesId && e.firstDay === firstDay)
+      ? Object.values(view.details).find(
+          (e) => e.seriesId && originalSeries(e.seriesId) === originalSeries(seriesId) && e.firstDay === firstDay,
+        )
       : undefined);
   if (found) return { details: found, deleted: false };
   return asked === id ? { details: sheet.details, deleted: true } : sheet;

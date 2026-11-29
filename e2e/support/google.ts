@@ -70,7 +70,7 @@ export async function startGoogle(events: GoogleEvent[] = []) {
       }),
   };
   const server = createServer((request, response) => {
-    const { pathname } = new URL(request.url!, "http://google");
+    const { pathname, searchParams } = new URL(request.url!, "http://google");
     const answer = (status: number, body: unknown) => {
       response.writeHead(status, { "content-type": "application/json" });
       response.end(JSON.stringify(body));
@@ -88,7 +88,13 @@ export async function startGoogle(events: GoogleEvent[] = []) {
       return answer(200, { items: google.hasFamilyCalendar ? [mine, { id: FAMILY_CALENDAR }] : [mine] });
     }
     const events = `/calendar/v3/calendars/${encodeURIComponent(FAMILY_CALENDAR)}/events`;
-    if (pathname === events) return answer(200, { items: google.events });
+    if (pathname === events) {
+      // As Google does, only what reaches into the time asked about.
+      const moment = (t: Time) => Date.parse("date" in t ? t.date : t.dateTime);
+      const from = Date.parse(searchParams.get("timeMin")!);
+      const to = Date.parse(searchParams.get("timeMax")!);
+      return answer(200, { items: google.events.filter((e) => moment(e.end) >= from && moment(e.start) < to) });
+    }
     if (pathname.startsWith(`${events}/`)) {
       const id = decodeURIComponent(pathname.slice(events.length + 1));
       const one = [...google.events, ...google.series].find((e) => e.id === id);
