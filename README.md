@@ -55,6 +55,43 @@ sparas inte; en öppen sida frågar Google igen var 15:e sekund. Åtkomsten tas 
 tredje part), och då ber Hemmafix om den på nytt. Googles token sparas krypterade med
 `BETTER_AUTH_SECRET`; byts den får var och en ge åtkomsten igen.
 
+## Claude och andra appar (MCP)
+
+Hemmafix har en MCP-server på `https://hemmafix.rmstdope.eu/mcp` (lokalt
+`<BETTER_AUTH_URL>/mcp`, normalt `http://localhost:3000/mcp`), med transporten
+*Streamable HTTP* och inloggning med OAuth 2.1. Genom den kan en ansluten app göra det en
+vuxen gör i appen: läsa, skapa, tilldela och bocka av uppgifter, ändra rutiner, hemmet,
+våningar och rum och familjens roller, och se vad som är gjort. Svaren kommer på svenska.
+Inga nycklar behöver delas ut och inget behöver ställas in på servern: appen registrerar
+sig själv (dynamiskt eller med ett metadatadokument), och personen loggar in med Google
+och godkänner.
+
+**Claude (claude.ai och skrivbordsappen):** *Settings → Connectors → Add custom connector*,
+ange adressen ovan och lämna OAuth-fälten tomma. Välj *Connect*, så öppnar Hemmafix sin
+inloggning och godkännandesida. En connector som lagts till syns även i mobilappen.
+
+**Claude Code:**
+
+```sh
+claude mcp add --transport http hemmafix https://hemmafix.rmstdope.eu/mcp
+# mot utvecklingsservern:
+claude mcp add --transport http hemmafix-lokal http://localhost:3000/mcp
+```
+
+Kör sedan `/mcp` i Claude Code och välj *Authenticate* på servern.
+
+Godkännandesidan visar vad appen får göra och frågar varje gång; den varnar när appen
+skickar tillbaka till en annan adress än claude.ai eller den egna datorn. Bara **vuxna**
+vars adress står i `ALLOWED_EMAILS` kan ansluta en app. Det kontrolleras vid varje anrop,
+så den som tas bort ur listan eller blir barn kan inte längre använda en app som redan är
+ansluten. Var och en ser sina anslutna appar under *Hemmet → Anslutna appar*; att koppla
+från en app där stoppar den direkt.
+
+Lokalt går servern att prova med [MCP Inspector](https://github.com/modelcontextprotocol/inspector):
+`npx -y @modelcontextprotocol/inspector@2.13.0`, transport *Streamable HTTP*, adressen
+`http://localhost:3000/mcp` och dess OAuth-flöde. Har databasen nollställts svarar en sparad
+anslutning `invalid_client`; välj då *Clear stored OAuth state* på den.
+
 ## Behörighet
 
 Bara verifierade Google-adresser i `ALLOWED_EMAILS` kan logga in. Första
@@ -151,6 +188,7 @@ src/
   app/            sidor, server actions (actions.ts), API-routes
     api/auth/     Better Auth
     api/events/   Server-Sent Events för realtid (Postgres LISTEN/NOTIFY)
+    mcp/          MCP-servern (se *Claude och andra appar*)
     healthz/      hälsokontroll (kollar databasen)
     release.json/ release-identitet för rmstdope-infra
   components/     UI-komponenter (ui/ = shadcn)
