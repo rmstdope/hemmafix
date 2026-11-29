@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition, type RefObject } from "react";
-import { Modal } from "./modal";
+import { Modal } from "@/components/modal";
 
 /** The window that asks for a list's name (Ny lista, Byt namn): Enter submits, an empty name does nothing. */
 export function NameDialog({

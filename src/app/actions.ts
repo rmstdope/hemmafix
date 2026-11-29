@@ -17,6 +17,7 @@ import * as highFives from "@/server/high-fives";
 import * as looks from "@/server/looks";
 import * as weeks from "@/server/weeks";
 import * as rewards from "@/server/rewards";
+import * as calendar from "@/server/calendar-write";
 import type { Won } from "@/server/badges";
 import type { ItemView, ListOrder, ListSharing } from "@/lib/lists";
 
@@ -350,4 +351,30 @@ export async function giveReward(id: string) {
 
 export async function declineReward(id: string) {
   return act((m) => rewards.declineReward(m, id));
+}
+
+/**
+ * A write to the family calendar. Nothing here changes, so no page is refreshed: the answer holds
+ * the calendar as it now is, and other screens follow with their next reading of Google.
+ */
+async function calendarWrite(
+  input: unknown,
+  write: (member: CurrentMember, input: unknown) => Promise<calendar.CalendarWriteResult>,
+): Promise<calendar.CalendarWriteResult> {
+  const member = await getCurrentMember();
+  if (!member) return { result: "failed" };
+  try {
+    return await write(member, input);
+  } catch (e) {
+    if (e instanceof UserError || e instanceof z.ZodError) return { result: "failed" };
+    throw e;
+  }
+}
+
+export async function changeCalendarEvent(input: unknown) {
+  return calendarWrite(input, calendar.changeCalendarEvent);
+}
+
+export async function removeCalendarEvent(input: unknown) {
+  return calendarWrite(input, calendar.removeCalendarEvent);
 }

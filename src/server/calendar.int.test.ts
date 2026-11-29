@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { account, household, membership, user } from "@/db/schema";
-import { CALENDAR_SCOPE } from "@/lib/calendar";
+import { CALENDAR_CHANGE_SCOPE, CALENDAR_SCOPE } from "@/lib/calendar";
 
 process.env.BETTER_AUTH_SECRET = "integration-secret-not-for-production-0123456789";
 process.env.BETTER_AUTH_URL = "http://localhost:3000";
@@ -49,7 +49,9 @@ const titles = (view: Awaited<ReturnType<typeof readCalendar>>) =>
 
 let grants = 0;
 /** Gives the person a grant of their own, as linking the calendar does. */
-async function grant(userId: string, scope = `openid,${CALENDAR_SCOPE}`) {
+/** Everything Hemmafix asks for. */
+const BOTH = `openid,${CALENDAR_SCOPE},${CALENDAR_CHANGE_SCOPE}`;
+async function grant(userId: string, scope = BOTH) {
   const refreshToken = `refresh-${userId}-${++grants}`;
   await db.delete(account).where(eq(account.userId, userId));
   await db
@@ -77,7 +79,7 @@ beforeEach(async () => {
   await db.delete(account);
   requests = [];
   google = {
-    token: (r) => ({ body: { access_token: `access:${r.form!.get("refresh_token")}`, expires_in: 3600, scope: CALENDAR_SCOPE } }),
+    token: (r) => ({ body: { access_token: `access:${r.form!.get("refresh_token")}`, expires_in: 3600, scope: `${CALENDAR_SCOPE} ${CALENDAR_CHANGE_SCOPE}` } }),
     calendars: () => ({ body: { items: [{ id: "anna@example.com" }, { id: FAMILY }] } }),
     events: () => ({ body: { items: [event("Kalas")] } }),
     event: () => ({ status: 404, body: {} }),
@@ -124,6 +126,41 @@ describe("without access", () => {
   });
 });
 
+describe("with reading access only", () => {
+  const readOnly = `openid,${CALENDAR_SCOPE}`;
+
+  it("still reads the calendar, and asks for the right to change", async () => {
+    await grant("anna", readOnly);
+
+    expect(await readCalendar(anna, AT)).toMatchObject({ state: "ok", mayChange: false });
+    expect(await calendarNeedsAccess(anna)).toBe(true);
+  });
+
+  it("asks for nothing more once both are given", async () => {
+    await grant("anna");
+
+    expect(await readCalendar(anna, AT)).toMatchObject({ state: "ok", mayChange: true });
+    expect(await calendarNeedsAccess(anna)).toBe(false);
+  });
+
+  it("says so also without a family calendar, and while Google is down", async () => {
+    await grant("anna", readOnly);
+    google.calendars = () => ({ body: { items: [] } });
+    expect(await readCalendar(anna, AT)).toEqual({ state: "no-calendar", mayChange: false });
+    google.calendars = () => ({ status: 500, body: {} });
+    expect(await readCalendar(anna, AT)).toEqual({ state: "unreachable", mayChange: false });
+  });
+
+  it("notices that the right to change was withdrawn in Google, and keeps the reading", async () => {
+    await grant("anna");
+    google.token = () => ({ body: { access_token: "a", expires_in: 3600, scope: `openid ${CALENDAR_SCOPE}` } });
+
+    expect(await calendarNeedsAccess(anna)).toBe(true);
+    expect(await storedScope("anna")).toBe(readOnly);
+    expect(await readCalendar(anna, AT)).toMatchObject({ state: "ok", mayChange: false });
+  });
+});
+
 describe("reading", () => {
   it("lists the family calendar's events and no other calendar's, with the person's own token", async () => {
     const mine = await grant("bo");
@@ -166,14 +203,14 @@ describe("reading", () => {
     await grant("anna");
     google.calendars = () => ({ body: { items: [{ id: "anna@example.com" }] } });
 
-    expect(await readCalendar(anna, AT)).toEqual({ state: "no-calendar" });
+    expect(await readCalendar(anna, AT)).toEqual({ state: "no-calendar", mayChange: true });
     expect(await calendarNeedsAccess(anna)).toBe(false);
   });
 });
 
 describe("when Google cannot be read", () => {
   const unreachable = async () => {
-    expect(await readCalendar(anna, AT)).toEqual({ state: "unreachable" });
+    expect(await readCalendar(anna, AT)).toEqual({ state: "unreachable", mayChange: true });
     expect(await storedScope("anna")).toContain(CALENDAR_SCOPE);
   };
 
@@ -290,7 +327,7 @@ describe("access tokens", () => {
     await grant("anna");
     google.events = () => ({ status: 401, body: {} });
 
-    expect(await readCalendar(anna, AT)).toEqual({ state: "unreachable" });
+    expect(await readCalendar(anna, AT)).toEqual({ state: "unreachable", mayChange: true });
     expect(asked("/events")).toHaveLength(2);
   });
 });
@@ -433,6 +470,6 @@ describe("what an event's sheet shows", () => {
     await grant("anna");
     google.event = () => ({ status: 500, body: {} });
 
-    expect(await readCalendar(anna, { ...AT, eventId: "Borta" })).toEqual({ state: "unreachable" });
+    expect(await readCalendar(anna, { ...AT, eventId: "Borta" })).toEqual({ state: "unreachable", mayChange: true });
   });
 });

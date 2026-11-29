@@ -38,6 +38,7 @@ const RULES: Record<Action, "V" | "V+B"> = {
   "list:order": "V+B",
   "high-five:take-back": "V+B",
   "calendar:view": "V+B",
+  "calendar:change-own": "V+B",
 };
 
 describe("can", () => {

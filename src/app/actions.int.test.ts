@@ -14,6 +14,12 @@ vi.mock("@/server/dal", () => ({ getCurrentMember: async () => current }));
 const refresh = vi.fn();
 vi.mock("next/cache", () => ({ refresh: () => refresh() }));
 
+// The calendar actions bring in the real auth setup, which needs its own address.
+process.env.BETTER_AUTH_URL = "http://localhost:3000";
+process.env.BETTER_AUTH_SECRET = "integration-secret-not-for-production-0123456789";
+process.env.GOOGLE_CLIENT_ID = "client";
+process.env.GOOGLE_CLIENT_SECRET = "secret";
+
 const actions = await import("./actions");
 const chores = await import("@/server/chores");
 const lists = await import("@/server/lists");

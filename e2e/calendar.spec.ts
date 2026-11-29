@@ -1,6 +1,6 @@
 // Kalender: the Google family calendar's coming days, and asking for the access to it.
 import type { Page } from "@playwright/test";
-import { CALENDAR_SCOPE } from "../src/lib/calendar";
+import { CALENDAR_CHANGE_SCOPE, CALENDAR_SCOPE } from "../src/lib/calendar";
 import { grantCalendar, logIn } from "./support/family";
 import { allDay, startGoogle, timed } from "./support/google";
 import { RUN_ONCE } from "./support/tags";
@@ -38,7 +38,7 @@ test("someone without access is reminded everywhere, invited, and sent to Google
   await expect(heading(page, "Se familjens kalender här")).toBeVisible();
   await expect(
     page.getByText(
-      "Ge Hemmafix tillgång till familjekalendern i ditt Google-konto, så ser du vad som händer de närmaste 14 dagarna. Hemmafix kan bara läsa, aldrig ändra.",
+      "Ge Hemmafix tillgång till familjekalendern i ditt Google-konto, så ser du vad som händer de närmaste 14 dagarna och kan ändra det du själv har skapat.",
     ),
   ).toBeVisible();
   await expect(page.getByText("Hemlig")).toHaveCount(0);
@@ -49,7 +49,7 @@ test("someone without access is reminded everywhere, invited, and sent to Google
   await page.getByRole("button", { name: "Ge tillgång med Google" }).click();
   await page.waitForURL("https://accounts.google.com/**");
   const asked = new URL(page.url()).searchParams;
-  expect(asked.get("scope")!.split(" ")).toContain(CALENDAR_SCOPE);
+  expect(asked.get("scope")!.split(" ")).toEqual(expect.arrayContaining([CALENDAR_SCOPE, CALENDAR_CHANGE_SCOPE]));
   expect(asked.get("access_type")).toBe("offline");
   expect(asked.get("login_hint")).toBe("bo@e2e.test");
 

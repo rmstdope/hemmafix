@@ -6,12 +6,15 @@ import {
   oneLine,
   placed,
   type CalendarEvent,
+  type CalendarEventTime,
   type CalendarPerson,
   type CalendarRule,
   type CalendarView,
 } from "./calendar";
 import { formatTime, todayIso } from "./dates";
+import { formFrom, type EventForm } from "./event-form";
 import { noteParts, type NotePart } from "./event-notes";
+import { parseRepeat, repeatText } from "./event-repeat";
 import { firstName } from "./mcp-texts";
 
 export type EventPlace = {
@@ -34,6 +37,10 @@ export type EventDetails = {
   repeats: string | null;
   guests: EventGuest[];
   creator: string | null;
+  /** What the form starts from; only for the person who created the event. */
+  form: EventForm | null;
+  /** Whether Google mails someone else about a change or a removal. */
+  guestMail: boolean;
 };
 
 type Reading = {
@@ -41,6 +48,8 @@ type Reading = {
   /** The home's members, who go by their Hemmafix names. */
   members: readonly { name: string; email: string }[];
   calendarId: string;
+  /** The address of the viewer's own Google account. */
+  viewerEmail: string;
 };
 
 function when(event: CalendarEvent, today: string): string[] {
@@ -61,57 +70,32 @@ function place(location: string | null): EventPlace | null {
   return rest ? { name: rest, rest: null, full } : null;
 }
 
-const WEEKDAYS: Record<string, string> = {
-  MO: "måndag",
-  TU: "tisdag",
-  WE: "onsdag",
-  TH: "torsdag",
-  FR: "fredag",
-  SA: "lördag",
-  SU: "söndag",
-};
 const OTHER_REPEAT = "Återkommande";
 
-/** Plain Swedish for the common rules, and "Återkommande" for every other. */
+const dayOf = (time: CalendarEventTime) => ("date" in time ? time.date : todayIso(new Date(time.dateTime)));
+
+/** How a series repeats, in plain Swedish; "Återkommande" for a rule the form cannot show. */
 export function repeatLabel({ lines, start }: CalendarRule): string {
-  const [line, ...more] = lines.filter((l) => !l.startsWith("EXDATE"));
-  if (!line?.startsWith("RRULE:") || more.length > 0) return OTHER_REPEAT;
-  const { FREQ, INTERVAL = "1", ...by } = Object.fromEntries(
-    line.slice("RRULE:".length).split(";").map((part) => part.split("=", 2) as [string, string]),
-  );
-  // Where a series ends, or its week begins, changes no word.
-  for (const key of ["COUNT", "UNTIL", "WKST"]) delete by[key];
-  /** Whether the rule narrows by these only, each to the shape given. */
-  const only = (allowed: Record<string, RegExp>) =>
-    Object.entries(by).every(([key, value]) => allowed[key]?.test(value));
-  if (FREQ === "WEEKLY" && only({ BYDAY: /^(MO|TU|WE|TH|FR|SA|SU)$/ })) {
-    if (INTERVAL === "2") return "Varannan vecka";
-    const day = "date" in start ? start.date : todayIso(new Date(start.dateTime));
-    const named = by.BYDAY;
-    const weekday = named ? WEEKDAYS[named] : dayText(day, day).split(" ")[0];
-    return INTERVAL === "1" ? `Varje ${weekday}` : OTHER_REPEAT;
-  }
-  if (INTERVAL !== "1") return OTHER_REPEAT;
-  if (FREQ === "DAILY" && only({})) return "Varje dag";
-  const monthDay = /^-?\d+$/;
-  const nthWeekday = /^-?\d(MO|TU|WE|TH|FR|SA|SU)$/;
-  if (FREQ === "MONTHLY" && Object.keys(by).length <= 1 && only({ BYMONTHDAY: monthDay, BYDAY: nthWeekday })) {
-    return "Varje månad";
-  }
-  if (FREQ === "YEARLY" && only({ BYMONTH: /^\d+$/, BYMONTHDAY: monthDay })) return "Varje år";
-  return OTHER_REPEAT;
+  const day = dayOf(start);
+  return repeatText(parseRepeat(lines, day), day);
 }
 
 const ANSWERS: Record<string, string> = { accepted: "Kommer", declined: "Kommer inte", tentative: "Kanske" };
 
-export function eventDetails(event: CalendarEvent, { now, members, calendarId }: Reading): EventDetails {
+/** Whether the person is who Google records as the event's creator. */
+export function isCreator(creator: CalendarPerson | null | undefined, email: string): boolean {
+  return Boolean(email) && creator?.email?.toLowerCase() === email.toLowerCase();
+}
+
+export function eventDetails(event: CalendarEvent, reading: Reading): EventDetails {
+  const { now, members, calendarId, viewerEmail } = reading;
   const atHome = new Map(members.map((m) => [m.email.toLowerCase(), firstName(m.name)]));
   const nameOf = ({ email, name }: CalendarPerson) =>
     (email ? atHome.get(email.toLowerCase()) : undefined) || oneLine(name) || email || null;
   const seriesId = event.seriesId ?? null;
   return {
     id: event.id,
-    seriesId,
+    seriesId: seriesId && (event.originSeriesId ?? seriesId),
     firstDay: placed(event).first,
     title: eventTitle(event),
     when: when(event, todayIso(now)),
@@ -125,6 +109,11 @@ export function eventDetails(event: CalendarEvent, { now, members, calendarId }:
       return name ? [{ name, answer: ANSWERS[guest.answer ?? ""] ?? "Har inte svarat" }] : [];
     }),
     creator: event.creator ? nameOf(event.creator) : null,
+    form: isCreator(event.creator, viewerEmail) ? formFrom(event) : null,
+    guestMail: (event.guests ?? []).some(
+      ({ resource, email }) =>
+        !resource && email !== calendarId && email?.toLowerCase() !== viewerEmail.toLowerCase(),
+    ),
   };
 }
 
@@ -144,7 +133,7 @@ export function mapLink(place: string, { userAgent, maxTouchPoints }: Device): {
 export type OpenSheet = { details: EventDetails; deleted: boolean };
 
 /** An edit of "this and the following events" gives them a series of their own, `<id>_R<time>`. */
-const originalSeries = (seriesId: string) => seriesId.replace(/_R\d{8}(T\d{6}Z?)?$/, "");
+export const originalSeries = (seriesId: string) => seriesId.replace(/_R\d{8}(T\d{6}Z?)?$/, "");
 
 /**
  * What an open sheet shows after a new reading, or null when it is to close. `asked` is the event

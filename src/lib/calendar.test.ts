@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   agenda,
+  CALENDAR_CHANGE_SCOPE,
   CALENDAR_SCOPE,
+  calendarLinkRequest,
   hasCalendarScope,
+  hasChangeScope,
+  returnIntent,
   isFamilyCalendarId,
   withoutCalendarScope,
+  withoutChangeScope,
   type CalendarEvent,
 } from "./calendar";
 import { addDays } from "./dates";
@@ -197,5 +202,44 @@ describe("the family calendar and the access to it", () => {
     expect(hasCalendarScope(`${CALENDAR_SCOPE}.events`)).toBe(false);
     expect(hasCalendarScope(null)).toBe(false);
     expect(withoutCalendarScope(stored)).toBe("email,openid");
+    expect(withoutCalendarScope(`${stored},${CALENDAR_CHANGE_SCOPE}`)).toBe("email,openid");
+  });
+
+  it("allows changing only with both reading and the events scope", () => {
+    const both = `openid,${CALENDAR_SCOPE},${CALENDAR_CHANGE_SCOPE}`;
+    expect(hasChangeScope(both)).toBe(true);
+    expect(hasChangeScope(`openid,${CALENDAR_SCOPE}`)).toBe(false);
+    expect(hasChangeScope(`openid,${CALENDAR_CHANGE_SCOPE}`)).toBe(false);
+    expect(hasChangeScope(null)).toBe(false);
+    expect(withoutChangeScope(both)).toBe(`openid,${CALENDAR_SCOPE}`);
+  });
+});
+
+describe("asking for access", () => {
+  it("asks to read and to change, and comes back to Kalender", () => {
+    expect(calendarLinkRequest()).toMatchObject({
+      provider: "google",
+      scopes: [CALENDAR_SCOPE, CALENDAR_CHANGE_SCOPE],
+      callbackURL: "/kalender",
+      errorCallbackURL: "/kalender",
+      additionalParams: { access_type: "offline", prompt: "consent" },
+    });
+  });
+
+  it("comes back to the event, and to what was pressed only after agreeing", () => {
+    const asked = calendarLinkRequest({ eventId: "abc_20261129T090000Z", action: "remove" });
+    expect(asked.callbackURL).toBe("/kalender?handelse=abc_20261129T090000Z&gor=ta-bort");
+    expect(asked.errorCallbackURL).toBe("/kalender?handelse=abc_20261129T090000Z");
+    expect(calendarLinkRequest({ eventId: "abc", action: "edit" }).callbackURL).toBe("/kalender?handelse=abc&gor=andra");
+  });
+
+  it("reads what to open from the address it comes back to", () => {
+    expect(returnIntent("?handelse=abc&gor=andra")).toEqual({ eventId: "abc", action: "edit" });
+    expect(returnIntent("?handelse=abc&gor=ta-bort")).toEqual({ eventId: "abc", action: "remove" });
+    // Declined at Google: only the event, whatever Better Auth adds.
+    expect(returnIntent("?handelse=abc&error=access_denied")).toEqual({ eventId: "abc", action: null });
+    expect(returnIntent("?handelse=abc&gor=annat")).toEqual({ eventId: "abc", action: null });
+    expect(returnIntent("?handelse=a%2F..%2Fb")).toBeNull();
+    expect(returnIntent("")).toBeNull();
   });
 });

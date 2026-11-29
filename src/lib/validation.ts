@@ -1,6 +1,10 @@
 import { z } from "zod";
+import { EVENT_ID } from "./calendar";
 import { findTemplate } from "./chore-templates";
 import { DEFAULT_COINS, MAX_COINS } from "./coins";
+import { endsBeforeStart } from "./event-form";
+import { MAX_REPEAT, PRESETS, REPEAT_UNITS, WEEKDAYS } from "./event-repeat";
+import { SCOPES } from "./event-writes";
 import { ROLES } from "./permissions";
 import { MAX_INTERVAL, RECURRENCE_UNITS, type Recurrence } from "./recurrence";
 
@@ -197,4 +201,38 @@ export const restoredItems = z
   .max(1000);
 
 /** A Google Calendar event's id, an occurrence of a series included. */
-export const calendarEventId = z.string().regex(/^[A-Za-z0-9_-]{1,1024}$/);
+export const calendarEventId = z.string().regex(EVENT_ID);
+
+const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Ogiltig tid");
+const eventWhen = z
+  .object({ allDay: flag, startDate: isoDate, startTime: clockTime, endDate: isoDate, endTime: clockTime })
+  .refine((when) => !endsBeforeStart(when), "Slutar innan den börjar.");
+const repeatCount = z.number().int().min(1).max(MAX_REPEAT);
+const eventRepeat = z.union([
+  z.object({ kind: z.enum(PRESETS) }),
+  z.object({
+    kind: z.literal("custom"),
+    interval: repeatCount,
+    unit: z.enum(REPEAT_UNITS),
+    weekdays: z.array(z.enum(WEEKDAYS)).max(WEEKDAYS.length),
+    end: z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("never") }),
+      z.object({ kind: z.literal("until"), date: isoDate }),
+      z.object({ kind: z.literal("count"), count: repeatCount }),
+    ]),
+  }),
+]);
+const eventScope = z.enum(SCOPES).optional();
+/** What the form sends when an event is saved: only the fields that were changed. */
+export const calendarEventChange = z.object({
+  eventId: calendarEventId,
+  scope: eventScope,
+  changes: z.object({
+    title: z.string().max(1024, "Max 1024 tecken").optional(),
+    when: eventWhen.optional(),
+    repeat: eventRepeat.optional(),
+    location: z.string().max(1024, "Max 1024 tecken").optional(),
+    notes: z.string().max(8192, "Max 8192 tecken").optional(),
+  }),
+});
+export const calendarEventRemoval = z.object({ eventId: calendarEventId, scope: eventScope });

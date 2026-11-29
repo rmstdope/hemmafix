@@ -71,7 +71,9 @@ export type Action =
   /** Take back a high five one has given. */
   | "high-five:take-back"
   /** See the family calendar's coming events, read with one's own Google access. */
-  | "calendar:view";
+  | "calendar:view"
+  /** Change or remove a calendar event one has created oneself, with one's own Google access. */
+  | "calendar:change-own";
 
 export function can(role: Role, action: Action): boolean {
   return role === "adult" || !ADULTS_ONLY.has(action);

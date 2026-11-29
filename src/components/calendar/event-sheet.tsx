@@ -1,32 +1,282 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
+import { toast } from "sonner";
+import { changeCalendarEvent, removeCalendarEvent } from "@/app/actions";
 import { Sheet } from "@/components/sheet";
 import { Button } from "@/components/ui/button";
+import { Toaster } from "@/components/ui/sonner";
+import { authClient } from "@/lib/auth-client";
+import { calendarLinkRequest, type CalendarAction, type CalendarView } from "@/lib/calendar";
 import { mapLink, type EventDetails, type EventGuest, type OpenSheet } from "@/lib/event-details";
+import { changesBetween, endsBeforeStart, isComplete, normalized, type EventForm } from "@/lib/event-form";
+import type { Scope } from "@/lib/event-writes";
+import { SAVE_FAILED } from "@/lib/routine-texts";
+import type { CalendarWriteResult } from "@/server/calendar-write";
+import { DiscardBox, PermissionBox, RemoveBox, SaveBox } from "./event-boxes";
+import { EventFormFields } from "./event-form-fields";
 
 /** How many guests show before "Visa alla". */
 const FIRST_GUESTS = 5;
 
 const LINK = "rounded-sm underline underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
-/** Everything about one event, read only. Rows with nothing in them are left out. */
+/** Notes shown in the sheet itself: the page's own are behind a modal dialog. */
+const NOTES = "event-sheet";
+
+type Form = { initial: EventForm; values: EventForm };
+type Box = "save" | "remove" | "discard" | { permissionFor: CalendarAction };
+
+/**
+ * Everything about one event. Its creator can also change it, in the same sheet, or remove it.
+ * Rows with nothing in them are left out.
+ */
 export function EventSheet({
   sheet: { details, deleted },
+  mayChange,
+  startWith,
+  loginHint,
+  onBusy,
   onClose,
+  onWritten,
+  onGone,
+  onNeedsPermission,
   returnFocusTo,
 }: {
   sheet: OpenSheet;
+  /** Whether the person has let Hemmafix change the calendar. */
+  mayChange: boolean;
+  /** What was about to be done when the person was sent to Google. */
+  startWith: CalendarAction | null;
+  loginHint?: string;
+  /** Told while something is being changed, which a new reading of Google must leave alone. */
+  onBusy: (busy: boolean) => void;
   onClose: () => void;
+  /** Google has been written to; `eventId` is what the sheet is to show now. */
+  onWritten: (view: CalendarView, eventId?: string) => void;
+  onGone: () => void;
+  onNeedsPermission: () => void;
   /** The card that opened the sheet. */
   returnFocusTo: RefObject<HTMLElement | null>;
 }) {
+  const allowed = mayChange && details.form !== null && !deleted;
+  const [form, setForm] = useState<Form | null>(() =>
+    startWith === "edit" && allowed ? { initial: details.form!, values: details.form! } : null,
+  );
+  const [box, setBox] = useState<Box | null>(() => (startWith === "remove" && allowed ? "remove" : null));
+  const [pending, setPending] = useState(false);
+
+  const titleRef = useRef<HTMLInputElement>(null);
+  const editRef = useRef<HTMLButtonElement>(null);
+  /** What had focus when a box opened, which gets it back. */
+  const beforeBox = useRef<HTMLElement | null>(null);
+  const ask = (next: Box) => {
+    beforeBox.current = document.activeElement as HTMLElement | null;
+    setBox(next);
+  };
+
+  const editing = form !== null;
+  const busy = editing || box !== null || pending;
+  useEffect(() => {
+    onBusy(busy);
+    return () => onBusy(false);
+  }, [busy, onBusy]);
+
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    if (editing) titleRef.current?.focus();
+    else if (wasEditing.current) editRef.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
+
+  const open = (action: CalendarAction) => {
+    if (!mayChange) return ask({ permissionFor: action });
+    if (action === "remove") return ask("remove");
+    setForm({ initial: details.form!, values: details.form! });
+  };
+
+  const changes = form ? changesBetween(form.initial, normalized(form.values)) : {};
+  const changed = Object.keys(changes).length > 0;
+  const repeats = details.repeats !== null;
+
+  const leave = () => {
+    if (pending) return;
+    if (!form) return onClose();
+    if (changed) return ask("discard");
+    setForm(null);
+  };
+
+  const failed = () => toast.error(SAVE_FAILED, { toasterId: NOTES });
+
+  /** Sends a write, and deals with every answer but success, which `done` takes. */
+  async function write(
+    action: CalendarAction,
+    send: () => Promise<CalendarWriteResult>,
+    done: (result: Extract<CalendarWriteResult, { result: "saved" | "removed" }>) => void,
+  ) {
+    setPending(true);
+    const answer = await send().catch((): CalendarWriteResult => ({ result: "failed" }));
+    setPending(false);
+    if (answer.result === "saved" || answer.result === "removed") return done(answer);
+    if (answer.result === "needs-permission") {
+      onNeedsPermission();
+      return setBox({ permissionFor: action });
+    }
+    setBox(null);
+    if (answer.result === "failed") return failed();
+    setForm(null);
+    onGone();
+  }
+
+  const save = (scope?: Scope) =>
+    write(
+      "edit",
+      () => changeCalendarEvent({ eventId: details.id, scope, changes }),
+      (answer) => {
+        if (answer.result !== "saved") return;
+        setBox(null);
+        setForm(null);
+        onWritten(answer.view, answer.eventId);
+        toast.success("Ändringen är sparad", { toasterId: NOTES });
+      },
+    );
+
+  const remove = (scope?: Scope) =>
+    write(
+      "remove",
+      () => removeCalendarEvent({ eventId: details.id, scope }),
+      (answer) => {
+        onWritten(answer.view);
+        toast.success(`${details.title} är borttagen`);
+        onClose();
+      },
+    );
+
+  const submit = () => {
+    if (!form || pending || !isComplete(form.values) || endsBeforeStart(form.values)) return;
+    if (!changed) return setForm(null);
+    if (repeats || details.guestMail) return ask("save");
+    void save();
+  };
+
+  const toGoogle = async (action: CalendarAction) => {
+    // On success the browser leaves for Google, and comes back to this sheet.
+    const refused = await authClient
+      .linkSocial({ ...calendarLinkRequest({ eventId: details.id, action }), loginHint })
+      .then((result) => result.error !== null)
+      .catch(() => true);
+    if (refused) {
+      setBox(null);
+      failed();
+    }
+  };
+
+  const closeBox = () => {
+    if (!pending) setBox(null);
+  };
+  const boxProps = { onClose: closeBox, returnFocusTo: beforeBox };
+
   return (
-    <Sheet title={details.title} onClose={onClose} returnFocusTo={returnFocusTo} keepScroll>
-      <div className="text-[15px] wrap-anywhere">
-        {deleted ? <Deleted onClose={onClose} /> : <Rows details={details} />}
-      </div>
-    </Sheet>
+    <>
+      <Sheet
+        title={form ? "Ändra händelse" : details.title}
+        onClose={leave}
+        closeDisabled={pending}
+        returnFocusTo={returnFocusTo}
+        keepScroll
+        actions={
+          !form && details.form && !deleted ? (
+            <>
+              <IconButton ref={editRef} label="Ändra" icon="✏️" disabled={pending} onClick={() => open("edit")} />
+              <IconButton label="Ta bort" icon="🗑️" disabled={pending} onClick={() => open("remove")} />
+            </>
+          ) : undefined
+        }
+      >
+        <div className="text-[15px] wrap-anywhere">
+          {deleted ? (
+            <Deleted onClose={onClose} />
+          ) : form ? (
+            <form
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                submit();
+              }}
+            >
+              <fieldset disabled={pending} className="min-w-0">
+                <EventFormFields
+                  value={form.values}
+                  firstDay={form.initial.startDate}
+                  titleRef={titleRef}
+                  onChange={(next) => setForm({ ...form, values: { ...form.values, ...next } })}
+                />
+              </fieldset>
+              {/* Stays in view while the form scrolls. */}
+              <div className="sticky bottom-0 -mx-4 mt-4 -mb-4 flex justify-end gap-2 border-t bg-background p-4">
+                <Button type="button" variant="outline" className="h-11 px-4" disabled={pending} onClick={leave}>
+                  Avbryt
+                </Button>
+                <Button type="submit" className="h-11 px-4" disabled={pending}>
+                  {pending && box === null ? "Sparar…" : "Spara"}
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <Rows details={details} />
+          )}
+        </div>
+        <Toaster id={NOTES} position="top-center" offset={{ top: "1rem" }} mobileOffset={{ top: "1rem" }} />
+      </Sheet>
+      {box === "save" && (
+        <SaveBox
+          {...boxProps}
+          eventTitle={details.title}
+          repeats={repeats}
+          newRule={changes.repeat !== undefined}
+          guestMail={details.guestMail}
+          working={pending}
+          onSave={save}
+        />
+      )}
+      {box === "remove" && (
+        <RemoveBox
+          {...boxProps}
+          eventTitle={details.title}
+          repeats={repeats}
+          guestMail={details.guestMail}
+          working={pending}
+          onRemove={remove}
+        />
+      )}
+      {box === "discard" && (
+        <DiscardBox
+          {...boxProps}
+          onDiscard={() => {
+            setBox(null);
+            setForm(null);
+          }}
+        />
+      )}
+      {typeof box === "object" && box && <PermissionBox {...boxProps} onContinue={() => toGoogle(box.permissionFor)} />}
+    </>
+  );
+}
+
+function IconButton({
+  label,
+  icon,
+  ...props
+}: Omit<ComponentProps<"button">, "children"> & { label: string; icon: string }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      {...props}
+      className="flex size-11 shrink-0 items-center justify-center rounded-lg text-lg outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      <span aria-hidden>{icon}</span>
+    </button>
   );
 }
 

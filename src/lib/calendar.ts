@@ -3,33 +3,72 @@
 import { addDays, formatTime, todayIso } from "./dates";
 import type { EventDetails } from "./event-details";
 
-/** Read only: Hemmafix never asks for more. */
+/** Reading the calendar, the list of the person's calendars included. */
 export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.readonly";
+/** Changing and removing events; it does not cover the list of calendars. */
+export const CALENDAR_CHANGE_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 
 /** How many days after today Kalender shows. */
 export const CALENDAR_DAYS = 14;
 
-/** What asking a family member for access sends to Better Auth, which sends them on to Google. */
-export const CALENDAR_LINK_REQUEST = {
-  provider: "google" as const,
-  scopes: [CALENDAR_SCOPE],
-  callbackURL: "/kalender",
-  errorCallbackURL: "/kalender",
-  // A refresh token, so the calendar can be read later: Google gives one only when asked this way.
-  additionalParams: { access_type: "offline", prompt: "consent" },
-};
+/** What the person was about to do with an event when they were sent to Google. */
+export type CalendarAction = "edit" | "remove";
+/** The event, and the action, that the way back from Google opens again. */
+export type CalendarIntent = { eventId: string; action: CalendarAction | null };
+
+const ACTION_WORDS: Record<CalendarAction, string> = { edit: "andra", remove: "ta-bort" };
+
+/**
+ * What asking a family member for access sends to Better Auth, which sends them on to Google.
+ * With `back`, they return to that event's sheet; the action is done only if they agreed.
+ */
+export function calendarLinkRequest(back?: { eventId: string; action: CalendarAction }) {
+  const sheet = back ? `/kalender?handelse=${encodeURIComponent(back.eventId)}` : "/kalender";
+  return {
+    provider: "google" as const,
+    scopes: [CALENDAR_SCOPE, CALENDAR_CHANGE_SCOPE],
+    callbackURL: back ? `${sheet}&gor=${ACTION_WORDS[back.action]}` : sheet,
+    errorCallbackURL: sheet,
+    // A refresh token, so the calendar can be reached later: Google gives one only when asked this way.
+    additionalParams: { access_type: "offline", prompt: "consent" },
+  };
+}
+
+/** What to open, from the query of the address the person came back to. */
+export function returnIntent(search: string): CalendarIntent | null {
+  const query = new URLSearchParams(search);
+  const eventId = query.get("handelse");
+  if (!eventId || !EVENT_ID.test(eventId)) return null;
+  const word = query.get("gor");
+  const action = (Object.keys(ACTION_WORDS) as CalendarAction[]).find((a) => ACTION_WORDS[a] === word);
+  return { eventId, action: action ?? null };
+}
+
+/** A Google Calendar event's id, an occurrence of a series included. */
+export const EVENT_ID = /^[A-Za-z0-9_-]{1,1024}$/;
 
 const scopesOf = (stored: string | null | undefined) => (stored ?? "").split(/[\s,]+/).filter(Boolean);
+const without = (stored: string | null | undefined, gone: string[]) =>
+  scopesOf(stored)
+    .filter((s) => !gone.includes(s))
+    .join(",");
 
 export function hasCalendarScope(stored: string | null | undefined): boolean {
   return scopesOf(stored).includes(CALENDAR_SCOPE);
 }
 
+export function hasChangeScope(stored: string | null | undefined): boolean {
+  return hasCalendarScope(stored) && scopesOf(stored).includes(CALENDAR_CHANGE_SCOPE);
+}
+
 /** The stored scopes (comma separated, as Better Auth keeps them) without the calendar's. */
 export function withoutCalendarScope(stored: string | null | undefined): string {
-  return scopesOf(stored)
-    .filter((s) => s !== CALENDAR_SCOPE)
-    .join(",");
+  return without(stored, [CALENDAR_SCOPE, CALENDAR_CHANGE_SCOPE]);
+}
+
+/** The stored scopes without the right to change; reading stays. */
+export function withoutChangeScope(stored: string | null | undefined): string {
+  return without(stored, [CALENDAR_CHANGE_SCOPE]);
 }
 
 /** The calendar a Google family group shares has an id of its own form. */
@@ -52,6 +91,8 @@ export type CalendarEvent = {
   /** The repeating event this is one occurrence of, and that one's rule when it could be read. */
   seriesId?: string | null;
   rule?: CalendarRule | null;
+  /** For a series that Hemmafix cut off from another: that first one's id. */
+  originSeriesId?: string | null;
 };
 
 export type CalendarPerson = { email: string | null; name: string | null };
@@ -67,10 +108,12 @@ export type CalendarDay = { day: string; heading: { lead: string; rest: string |
 
 export type CalendarView =
   | { state: "needs-access" }
-  | { state: "no-calendar" }
-  | { state: "unreachable" }
+  /** `mayChange` is false while the person has only let Hemmafix read. */
+  | { state: "no-calendar"; mayChange: boolean }
+  /** Without `mayChange` when it is the browser that cannot reach Hemmafix. */
+  | { state: "unreachable"; mayChange?: boolean }
   /** `details` is what each event's sheet shows, by event id. */
-  | { state: "ok"; days: CalendarDay[]; details: Record<string, EventDetails> };
+  | { state: "ok"; mayChange: boolean; days: CalendarDay[]; details: Record<string, EventDetails> };
 
 const longDate = new Intl.DateTimeFormat("sv-SE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
@@ -90,6 +133,25 @@ function heading(day: string, today: string): CalendarDay["heading"] {
 const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
 export const oneLine = (text: string | null) => text?.replace(/\s+/g, " ").trim() ?? "";
 export const eventTitle = (event: CalendarEvent) => oneLine(event.title) || "(Ingen titel)";
+
+/** An event's days and clock times in the home's time zone, an all-day one ending on its last day. */
+export function eventTimes(start: CalendarEventTime, end: CalendarEventTime) {
+  if ("date" in start) {
+    const last = "date" in end ? addDays(end.date, -1) : start.date;
+    const endDate = last < start.date ? start.date : last;
+    // The times offered when Heldag is switched off.
+    return { allDay: true, startDate: start.date, startTime: "12:00", endDate, endTime: "13:00" };
+  }
+  const from = new Date(start.dateTime);
+  const to = new Date("dateTime" in end ? end.dateTime : start.dateTime);
+  return {
+    allDay: false,
+    startDate: todayIso(from),
+    startTime: formatTime(from),
+    endDate: todayIso(to),
+    endTime: formatTime(to),
+  };
+}
 
 /** An event placed in time: its first and last day, and what orders it within a day. */
 export function placed(event: CalendarEvent) {

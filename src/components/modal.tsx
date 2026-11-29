@@ -1,6 +1,18 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+
+/**
+ * Closes a `<dialog>` on Escape from the key itself: the browser's `cancel` event may be refused
+ * only once, and a second Escape would then close the dialog behind the app's back.
+ */
+export function closeOnEscape(onClose: () => void) {
+  return (e: KeyboardEvent) => {
+    if (e.key !== "Escape" || e.defaultPrevented) return;
+    e.preventDefault();
+    onClose();
+  };
+}
 
 /**
  * A small window over the page, on the browser's own `<dialog>`: Esc and tapping outside close
@@ -41,6 +53,7 @@ export function Modal({
     <dialog
       ref={ref}
       aria-labelledby="modal-title"
+      onKeyDown={closeOnEscape(onClose)}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -48,7 +61,7 @@ export function Modal({
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-background p-0 text-foreground shadow-lg backdrop:bg-black/45"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto overscroll-contain rounded-2xl bg-background p-0 text-foreground shadow-lg backdrop:bg-black/45"
     >
       <div className="p-5">
         <h2 id="modal-title" className="text-lg font-semibold break-words">

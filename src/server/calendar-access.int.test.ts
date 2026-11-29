@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { account, user } from "@/db/schema";
-import { CALENDAR_LINK_REQUEST, CALENDAR_SCOPE } from "@/lib/calendar";
+import { CALENDAR_CHANGE_SCOPE, CALENDAR_SCOPE, calendarLinkRequest } from "@/lib/calendar";
 
 const SECRET = "integration-secret-not-for-production-0123456789";
 process.env.ALLOWED_EMAILS = "anna@example.com";
@@ -67,7 +67,7 @@ async function viaGoogle(path: string, body: object, answer: object) {
 
 /** Presses the button, and comes back from Google having granted `scope`. */
 const giveAccess = (scope: string) =>
-  viaGoogle("/link-social", CALENDAR_LINK_REQUEST, { refresh_token: "the-refresh-token", scope });
+  viaGoogle("/link-social", calendarLinkRequest(), { refresh_token: "the-refresh-token", scope });
 
 /** An ordinary login: Google gives no refresh token, and names only the login's scopes. */
 const logInAgain = () =>
@@ -75,11 +75,13 @@ const logInAgain = () =>
 const stored = async () => (await db.select().from(account).where(eq(account.userId, "anna")))[0]!;
 
 describe("giving access to the calendar", () => {
-  it("asks Google for read access that lasts", async () => {
+  it("asks Google for access to read and change that lasts", async () => {
     const { google } = await giveAccess("openid");
 
     expect(google.origin + google.pathname).toBe("https://accounts.google.com/o/oauth2/v2/auth");
-    expect(google.searchParams.get("scope")!.split(" ")).toContain(CALENDAR_SCOPE);
+    expect(google.searchParams.get("scope")!.split(" ")).toEqual(
+      expect.arrayContaining([CALENDAR_SCOPE, CALENDAR_CHANGE_SCOPE]),
+    );
     expect(google.searchParams.get("access_type")).toBe("offline");
     expect(google.searchParams.get("prompt")).toBe("consent");
     expect(google.searchParams.get("include_granted_scopes")).toBe("true");
@@ -93,7 +95,7 @@ describe("giving access to the calendar", () => {
   });
 
   it("keeps the grant, with the refresh token encrypted", async () => {
-    const { back } = await giveAccess(`openid ${CALENDAR_SCOPE}`);
+    const { back } = await giveAccess(`openid ${CALENDAR_SCOPE} ${CALENDAR_CHANGE_SCOPE}`);
 
     expect(back.headers.get("location")).toBe("/kalender");
     const row = await stored();
@@ -109,6 +111,23 @@ describe("giving access to the calendar", () => {
     });
     expect(await calendarNeedsAccess(anna)).toBe(false);
     expect(sent).toBe("the-refresh-token");
+  });
+
+  it("adds the right to change to an access that could only read", async () => {
+    await giveAccess(`openid ${CALENDAR_SCOPE}`);
+
+    await giveAccess(`openid ${CALENDAR_SCOPE} ${CALENDAR_CHANGE_SCOPE}`);
+
+    expect((await stored()).scope).toContain(CALENDAR_CHANGE_SCOPE);
+  });
+
+  it("comes back to the event it was asked from", async () => {
+    const { back } = await viaGoogle("/link-social", calendarLinkRequest({ eventId: "abc", action: "edit" }), {
+      refresh_token: "t",
+      scope: `openid ${CALENDAR_SCOPE} ${CALENDAR_CHANGE_SCOPE}`,
+    });
+
+    expect(back.headers.get("location")).toBe("/kalender?handelse=abc&gor=andra");
   });
 
   it("keeps the grant through a later login", async () => {
