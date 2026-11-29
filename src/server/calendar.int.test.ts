@@ -3,7 +3,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
-import { account, user } from "@/db/schema";
+import { account, household, membership, user } from "@/db/schema";
 import { CALENDAR_SCOPE } from "@/lib/calendar";
 
 process.env.BETTER_AUTH_SECRET = "integration-secret-not-for-production-0123456789";
@@ -15,8 +15,10 @@ const { calendarNeedsAccess, readCalendar } = await import("./calendar");
 
 const FAMILY = "family0123@group.calendar.google.com";
 const NOW = new Date("2026-11-28T11:00:00Z");
-const anna = { userId: "anna", role: "adult" as const };
-const bo = { userId: "bo", role: "child" as const };
+const HOME = "00000000-0000-4000-8000-000000000001";
+const anna = { userId: "anna", role: "adult" as const, householdId: HOME };
+const bo = { userId: "bo", role: "child" as const, householdId: HOME };
+const AT = { now: NOW };
 
 type Answer = { status?: number; body: unknown };
 type Request = { url: URL; token: string | null; form: URLSearchParams | null };
@@ -26,9 +28,15 @@ let google: {
   token: (r: Request) => Answer;
   calendars: (r: Request) => Answer;
   events: (r: Request) => Answer;
+  /** One event or series, asked for by its id. */
+  event: (id: string) => Answer;
 };
 let requests: Request[];
 const asked = (part: string) => requests.filter((r) => r.url.pathname.endsWith(part));
+const details = (view: Awaited<ReturnType<typeof readCalendar>>) => {
+  if (view.state !== "ok") throw new Error(view.state);
+  return view.details;
+};
 
 const event = (summary: string) => ({
   id: summary,
@@ -54,8 +62,15 @@ const storedScope = async (userId: string) =>
 
 beforeAll(async () => {
   await db.insert(user).values(
-    ["anna", "bo"].map((id) => ({ id, name: id, email: `${id}@example.com`, emailVerified: true })),
+    ["anna", "bo", "granne"].map((id) => ({ id, name: `${id} Ek`, email: `${id}@example.com`, emailVerified: true })),
   );
+  const [other] = await db.insert(household).values({ name: "Grannen" }).returning();
+  await db.insert(household).values({ id: HOME, name: "Hemma" });
+  await db.insert(membership).values([
+    { householdId: HOME, userId: "anna", role: "adult" },
+    { householdId: HOME, userId: "bo", role: "child" },
+    { householdId: other!.id, userId: "granne", role: "adult" },
+  ]);
 });
 
 beforeEach(async () => {
@@ -65,6 +80,7 @@ beforeEach(async () => {
     token: (r) => ({ body: { access_token: `access:${r.form!.get("refresh_token")}`, expires_in: 3600, scope: CALENDAR_SCOPE } }),
     calendars: () => ({ body: { items: [{ id: "anna@example.com" }, { id: FAMILY }] } }),
     events: () => ({ body: { items: [event("Kalas")] } }),
+    event: () => ({ status: 404, body: {} }),
   };
   vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
     const url = new URL(input);
@@ -74,8 +90,9 @@ beforeEach(async () => {
       form: init?.body ? new URLSearchParams(String(init.body)) : null,
     };
     requests.push(request);
+    const one = /\/events\/([^/]+)$/.exec(url.pathname)?.[1];
     const route = url.pathname.endsWith("/token") ? "token" : url.pathname.endsWith("/events") ? "events" : "calendars";
-    const { status = 200, body } = google[route](request);
+    const { status = 200, body } = one ? google.event(one) : google[route](request);
     return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   });
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -89,21 +106,21 @@ afterEach(() => {
 
 describe("without access", () => {
   it("asks for it, and never calls Google", async () => {
-    expect(await readCalendar(anna, NOW)).toEqual({ state: "needs-access" });
+    expect(await readCalendar(anna, AT)).toEqual({ state: "needs-access" });
     expect(await calendarNeedsAccess(anna)).toBe(true);
     expect(requests).toEqual([]);
   });
 
   it("asks for it when the Google account was only used to log in", async () => {
     await grant("anna", "openid,email");
-    expect(await readCalendar(anna, NOW)).toEqual({ state: "needs-access" });
+    expect(await readCalendar(anna, AT)).toEqual({ state: "needs-access" });
     expect(await calendarNeedsAccess(anna)).toBe(true);
   });
 
   it("is each person's own", async () => {
     await grant("anna");
     expect(await calendarNeedsAccess(anna)).toBe(false);
-    expect(await readCalendar(bo, NOW)).toEqual({ state: "needs-access" });
+    expect(await readCalendar(bo, AT)).toEqual({ state: "needs-access" });
   });
 });
 
@@ -112,7 +129,7 @@ describe("reading", () => {
     const mine = await grant("bo");
     await grant("anna");
 
-    expect(titles(await readCalendar(bo, NOW))).toEqual(["Kalas"]);
+    expect(titles(await readCalendar(bo, AT))).toEqual(["Kalas"]);
 
     const [events] = asked("/events");
     expect(decodeURIComponent(events!.url.pathname)).toContain(FAMILY);
@@ -131,7 +148,7 @@ describe("reading", () => {
         ? { body: { items: [{ id: FAMILY }] } }
         : { body: { items: [{ id: "anna@example.com" }], nextPageToken: "2" } };
 
-    expect(titles(await readCalendar(anna, NOW))).toEqual(["Kalas"]);
+    expect(titles(await readCalendar(anna, AT))).toEqual(["Kalas"]);
     expect(asked("/calendarList")[0]!.url.searchParams.get("showHidden")).toBe("true");
   });
 
@@ -142,21 +159,21 @@ describe("reading", () => {
         ? { body: { items: [event("Andra")] } }
         : { body: { items: [event("Första"), { id: "borta", status: "cancelled" }], nextPageToken: "2" } };
 
-    expect(titles(await readCalendar(anna, NOW))).toEqual(["Andra", "Första"]);
+    expect(titles(await readCalendar(anna, AT))).toEqual(["Andra", "Första"]);
   });
 
   it("says so when the account has no family calendar", async () => {
     await grant("anna");
     google.calendars = () => ({ body: { items: [{ id: "anna@example.com" }] } });
 
-    expect(await readCalendar(anna, NOW)).toEqual({ state: "no-calendar" });
+    expect(await readCalendar(anna, AT)).toEqual({ state: "no-calendar" });
     expect(await calendarNeedsAccess(anna)).toBe(false);
   });
 });
 
 describe("when Google cannot be read", () => {
   const unreachable = async () => {
-    expect(await readCalendar(anna, NOW)).toEqual({ state: "unreachable" });
+    expect(await readCalendar(anna, AT)).toEqual({ state: "unreachable" });
     expect(await storedScope("anna")).toContain(CALENDAR_SCOPE);
   };
 
@@ -184,7 +201,7 @@ describe("when Google cannot be read", () => {
 
 describe("when the access is withdrawn in Google", () => {
   const withdrawn = async () => {
-    expect(await readCalendar(anna, NOW)).toEqual({ state: "needs-access" });
+    expect(await readCalendar(anna, AT)).toEqual({ state: "needs-access" });
     expect(await storedScope("anna")).toBe("openid");
     expect(await calendarNeedsAccess(anna)).toBe(true);
   };
@@ -230,7 +247,7 @@ describe("when the access is withdrawn in Google", () => {
       return answer(input, init);
     });
 
-    await readCalendar(anna, NOW);
+    await readCalendar(anna, AT);
 
     expect(await storedScope("anna")).toContain(CALENDAR_SCOPE);
   });
@@ -242,21 +259,21 @@ describe("access tokens", () => {
     vi.setSystemTime(NOW);
     await grant("anna");
 
-    await readCalendar(anna, NOW);
+    await readCalendar(anna, AT);
     vi.setSystemTime(new Date(NOW.getTime() + 4 * 60_000));
-    await readCalendar(anna, NOW);
+    await readCalendar(anna, AT);
     expect(asked("/token")).toHaveLength(1);
 
     vi.setSystemTime(new Date(NOW.getTime() + 6 * 60_000));
-    await readCalendar(anna, NOW);
+    await readCalendar(anna, AT);
     expect(asked("/token")).toHaveLength(2);
   });
 
   it("are asked for again after a new grant", async () => {
     await grant("anna");
-    await readCalendar(anna, NOW);
+    await readCalendar(anna, AT);
     const second = await grant("anna");
-    await readCalendar(anna, NOW);
+    await readCalendar(anna, AT);
     expect(asked("/events").at(-1)!.token).toBe(`access:${second}`);
   });
 
@@ -265,7 +282,7 @@ describe("access tokens", () => {
     let refused = 0;
     google.events = () => (refused++ === 0 ? { status: 401, body: {} } : { body: { items: [event("Kalas")] } });
 
-    expect(titles(await readCalendar(anna, NOW))).toEqual(["Kalas"]);
+    expect(titles(await readCalendar(anna, AT))).toEqual(["Kalas"]);
     expect(asked("/token")).toHaveLength(2);
   });
 
@@ -273,7 +290,134 @@ describe("access tokens", () => {
     await grant("anna");
     google.events = () => ({ status: 401, body: {} });
 
-    expect(await readCalendar(anna, NOW)).toEqual({ state: "unreachable" });
+    expect(await readCalendar(anna, AT)).toEqual({ state: "unreachable" });
     expect(asked("/events")).toHaveLength(2);
+  });
+});
+
+describe("what an event's sheet shows", () => {
+  const invited = {
+    ...event("Simskola"),
+    description: "Ta med<br>handduk",
+    location: "Badet, Gatan 1",
+    creator: { email: "anna@example.com", displayName: "Annie" },
+    attendees: [
+      { email: "bo@example.com", responseStatus: "accepted" },
+      { email: "granne@example.com", displayName: "Grannen G", responseStatus: "tentative" },
+      { email: FAMILY, organizer: true, responseStatus: "accepted" },
+      { email: "rum@resource.calendar.google.com", resource: true },
+    ],
+  };
+
+  it("comes with the list, with the home's own members named as at home and no one else's", async () => {
+    await grant("bo");
+    google.events = () => ({ body: { items: [invited] } });
+
+    expect(details(await readCalendar(bo, AT)).Simskola).toMatchObject({
+      title: "Simskola",
+      place: { name: "Badet", rest: "Gatan 1" },
+      notes: [{ text: "Ta med\nhandduk", href: null }],
+      creator: "anna",
+      guests: [
+        { name: "bo", answer: "Kommer" },
+        { name: "Grannen G", answer: "Kanske" },
+      ],
+      repeats: null,
+    });
+  });
+
+  const occurrence = (id: string, series: string) => ({ ...event(id), recurringEventId: series });
+  const series = (rule: string) => ({
+    body: { id: "serie", recurrence: [rule], start: { dateTime: "2026-11-07T15:00:00+01:00" } },
+  });
+  const repeats = async (eventId?: string) =>
+    Object.values(details(await readCalendar(anna, { ...AT, eventId }))).map((e) => e.repeats);
+  /** Each test has a series of its own, since a rule is kept once read. */
+  const twice = (id: string) => ({ body: { items: [occurrence(`${id}_1`, id), occurrence(`${id}_2`, id)] } });
+
+  it("says how a series repeats, asking for its rule once and keeping it five minutes", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    await grant("anna");
+    google.events = () => twice("veckan");
+    let rule = "RRULE:FREQ=WEEKLY;BYDAY=SA";
+    google.event = () => series(rule);
+
+    expect(await repeats()).toEqual(["Varje lördag", "Varje lördag"]);
+    rule = "RRULE:FREQ=DAILY";
+    expect(await repeats()).toEqual(["Varje lördag", "Varje lördag"]);
+    expect(asked("/events/veckan")).toHaveLength(1);
+
+    vi.setSystemTime(new Date(NOW.getTime() + 6 * 60_000));
+    expect(await repeats()).toEqual(["Varje dag", "Varje dag"]);
+  });
+
+  it("reads the open event's rule afresh every time", async () => {
+    await grant("anna");
+    google.events = () => twice("oppen");
+    let rule = "RRULE:FREQ=WEEKLY;BYDAY=SA";
+    google.event = () => series(rule);
+    await readCalendar(anna, AT);
+    rule = "RRULE:FREQ=DAILY";
+
+    expect(await repeats("oppen_2")).toEqual(["Varje dag", "Varje dag"]);
+    expect(await repeats()).toEqual(["Varje dag", "Varje dag"]);
+  });
+
+  it.each([
+    ["is gone", { status: 404, body: {} }],
+    ["cannot be read", { status: 500, body: {} }],
+    ["makes no sense", { status: 200, body: { recurrence: "?" } }],
+  ])("only says that it repeats when the series %s", async (_, answer) => {
+    await grant("anna");
+    google.events = () => twice(`trasig${answer.status}`);
+    google.event = () => answer;
+
+    expect(await repeats()).toEqual(["Återkommande", "Återkommande"]);
+  });
+
+  it("asks for access again when the series is refused for lack of it", async () => {
+    await grant("anna");
+    google.events = () => twice("nekad");
+    google.event = () => ({ status: 403, body: { error: { errors: [{ reason: "insufficientPermissions" }] } } });
+
+    expect(await readCalendar(anna, AT)).toEqual({ state: "needs-access" });
+  });
+
+  it("finds the open event when the coming days no longer hold it, without listing it", async () => {
+    await grant("anna");
+    google.event = (id) => ({
+      body: { ...event(id), start: { date: "2027-03-01" }, end: { date: "2027-03-02" }, status: "confirmed" },
+    });
+
+    const view = await readCalendar(anna, { ...AT, eventId: "Flyttad" });
+
+    expect(titles(view)).toEqual(["Kalas"]);
+    expect(details(view).Flyttad).toMatchObject({ title: "Flyttad", when: ["måndag 1 mars 2027", "Heldag"] });
+    expect(decodeURIComponent(asked("/events/Flyttad")[0]!.url.pathname)).toContain(FAMILY);
+  });
+
+  it("does not ask for an open event that the list holds", async () => {
+    await grant("anna");
+    await readCalendar(anna, { ...AT, eventId: "Kalas" });
+    expect(asked("/events/Kalas")).toEqual([]);
+  });
+
+  it.each([
+    ["not found", { status: 404, body: {} }],
+    ["gone", { status: 410, body: {} }],
+    ["cancelled", { body: { ...event("Borta"), status: "cancelled" } }],
+  ])("leaves out a deleted open event that Google calls %s", async (_, answer) => {
+    await grant("anna");
+    google.event = () => answer;
+
+    expect(Object.keys(details(await readCalendar(anna, { ...AT, eventId: "Borta" })))).toEqual(["Kalas"]);
+  });
+
+  it("is unreachable when the open event cannot be looked up", async () => {
+    await grant("anna");
+    google.event = () => ({ status: 500, body: {} });
+
+    expect(await readCalendar(anna, { ...AT, eventId: "Borta" })).toEqual({ state: "unreachable" });
   });
 });

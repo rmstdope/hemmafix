@@ -195,3 +195,6 @@ export const listSharing = z.object({ isPrivate: z.boolean(), shareWith: z.array
 export const restoredItems = z
   .array(z.object({ id: listItemId, text: listItemText, rank: z.number().int().min(0).max(1_000_000_000), doneAt: z.date().nullable() }))
   .max(1000);
+
+/** A Google Calendar event's id, an occurrence of a series included. */
+export const calendarEventId = z.string().regex(/^[A-Za-z0-9_-]{1,1024}$/);

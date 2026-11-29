@@ -5,12 +5,29 @@ import "server-only";
 import { decryptOAuthToken } from "better-auth/oauth2";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { account, user } from "@/db/schema";
-import { CALENDAR_DAYS, agenda, hasCalendarScope, withoutCalendarScope, type CalendarView } from "@/lib/calendar";
+import { account, membership, user } from "@/db/schema";
+import {
+  CALENDAR_DAYS,
+  agenda,
+  hasCalendarScope,
+  withoutCalendarScope,
+  type CalendarEvent,
+  type CalendarRule,
+  type CalendarView,
+} from "@/lib/calendar";
 import { addDays, todayIso } from "@/lib/dates";
+import { eventDetails } from "@/lib/event-details";
 import { assertCan, type Role } from "@/lib/permissions";
 import { auth } from "./auth";
-import { AccessExpired, AccessWithdrawn, findFamilyCalendar, listEvents, refreshAccess } from "./google-calendar";
+import {
+  AccessExpired,
+  AccessWithdrawn,
+  findFamilyCalendar,
+  getEvent,
+  getRule,
+  listEvents,
+  refreshAccess,
+} from "./google-calendar";
 
 type Viewer = { userId: string; role: Role };
 type Grant = { id: string; refreshToken: string; scope: string };
@@ -96,7 +113,57 @@ export async function loginHintFor(viewer: Viewer): Promise<string | undefined> 
   return row?.email;
 }
 
-export async function readCalendar(viewer: Viewer, now = new Date()): Promise<CalendarView> {
+/** How long a series' rule is used before Google is asked again. */
+const RULE_MS = 5 * 60_000;
+/** More series than a home has; reaching it starts over. */
+const MAX_RULES = 500;
+const rules = new Map<string, { rule: CalendarRule; until: number }>();
+
+/**
+ * How a series repeats, read once in a while: every open page reads the calendar often, and the
+ * list itself does not say. `fresh` asks now, for the series whose event someone has open. A rule
+ * that cannot be read is not worth losing the calendar over.
+ */
+async function ruleOf(token: string, calendar: string, series: string, fresh: boolean): Promise<CalendarRule | null> {
+  const key = `${calendar}/${series}`;
+  const kept = rules.get(key);
+  if (!fresh && kept && Date.now() < kept.until) return kept.rule;
+  try {
+    const rule = await getRule(token, calendar, series);
+    if (!rule) return null;
+    if (rules.size >= MAX_RULES) rules.clear();
+    rules.set(key, { rule, until: Date.now() + RULE_MS });
+    return rule;
+  } catch (error) {
+    if (error instanceof AccessWithdrawn || error instanceof AccessExpired) throw error;
+    logFailure(error);
+    return kept?.rule ?? null;
+  }
+}
+
+/** Gives each occurrence its series' rule. */
+async function withRules(token: string, calendar: string, events: CalendarEvent[], open: string | undefined) {
+  const openSeries = events.find((e) => e.id === open)?.seriesId;
+  const all = [...new Set(events.flatMap((e) => e.seriesId ?? []))];
+  const found = new Map(
+    await Promise.all(all.map(async (s) => [s, await ruleOf(token, calendar, s, s === openSeries)] as const)),
+  );
+  return events.map((e) => (e.seriesId ? { ...e, rule: found.get(e.seriesId) ?? null } : e));
+}
+
+/** The home's members, whose names the guests who are at home go by. */
+const membersOf = (householdId: string) =>
+  db
+    .select({ name: user.name, email: user.email })
+    .from(membership)
+    .innerJoin(user, eq(user.id, membership.userId))
+    .where(eq(membership.householdId, householdId));
+
+/** `eventId` is the event the person has open, which may no longer be among the coming days'. */
+export async function readCalendar(
+  viewer: Viewer & { householdId: string },
+  { now = new Date(), eventId }: { now?: Date; eventId?: string } = {},
+): Promise<CalendarView> {
   assertCan(viewer, "calendar:view");
   const grant = await grantOf(viewer.userId);
   if (!grant) return { state: "needs-access" };
@@ -105,11 +172,22 @@ export async function readCalendar(viewer: Viewer, now = new Date()): Promise<Ca
   const from = `${addDays(today, -1)}T00:00:00Z`;
   const to = `${addDays(today, CALENDAR_DAYS + 2)}T00:00:00Z`;
   try {
-    const events = await withToken(grant, async (token) => {
-      const calendar = await findFamilyCalendar(token);
-      return calendar ? listEvents(token, calendar, from, to) : null;
+    const read = await withToken(grant, async (token) => {
+      const calendarId = await findFamilyCalendar(token);
+      if (!calendarId) return null;
+      const listed = await listEvents(token, calendarId, from, to);
+      const missing = eventId && !listed.some((e) => e.id === eventId);
+      const open = missing ? await getEvent(token, calendarId, eventId) : null;
+      const all = await withRules(token, calendarId, open ? [...listed, open] : listed, eventId);
+      return { calendarId, listed, all };
     });
-    return events ? { state: "ok", days: agenda(events, now) } : { state: "no-calendar" };
+    if (!read) return { state: "no-calendar" };
+    const reading = { now, calendarId: read.calendarId, members: await membersOf(viewer.householdId) };
+    return {
+      state: "ok",
+      days: agenda(read.listed, now),
+      details: Object.fromEntries(read.all.map((e) => [e.id, eventDetails(e, reading)])),
+    };
   } catch (error) {
     if (error instanceof AccessWithdrawn) {
       await withdraw(grant);
