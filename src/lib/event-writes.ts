@@ -6,6 +6,9 @@ import { originalSeries } from "./event-details";
 import type { EventChanges, EventWhen } from "./event-form";
 import { alignStart, countLess, daysBetween, endBefore, ruleFor, shiftRule } from "./event-repeat";
 
+/** The private property of a series that Hemmafix cut off from another: the first one's id. */
+export const ORIGIN_PROPERTY = "hemmafixSeries";
+
 type Time = CalendarEventTime & { timeZone?: string };
 
 /** An event, occurrence or series as Google holds it. */
@@ -182,7 +185,7 @@ export function planChange({ event, series, changes, scope, before }: ChangeRequ
     ...event.copy,
     ...texts(changes),
     ...withoutNulls(part),
-    extendedProperties: { ...kept, private: { ...kept.private, hemmafixSeries: origin } },
+    extendedProperties: { ...kept, private: { ...kept.private, [ORIGIN_PROPERTY]: origin } },
   };
   return {
     operation: {

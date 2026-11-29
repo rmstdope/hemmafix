@@ -1,15 +1,18 @@
-// The calls to Google that reading the family calendar takes. No database: the grant is
+// The calls to Google that reading and changing the family calendar take. No database: the grant is
 // calendar.ts's. Every answer is checked before it is used.
 import "server-only";
 import { z } from "zod";
 import { hasCalendarScope, isFamilyCalendarId, type CalendarEvent, type CalendarRule } from "@/lib/calendar";
+import { ORIGIN_PROPERTY, type EventBody, type StoredEvent } from "@/lib/event-writes";
 
 /** Google no longer lets this grant read the calendar; the person has to give access again. */
 export class AccessWithdrawn extends Error {}
 /** Google did not take the access token; a new one may do. */
 export class AccessExpired extends Error {}
 /** Google holds no such thing (any more). */
-class NotFound extends Error {}
+export class NotFound extends Error {}
+/** Google lets this grant read, but no longer change. */
+export class ChangeRefused extends Error {}
 
 const TIMEOUT_MS = 10_000;
 /** More pages than any family fills in two weeks; it stops a Google that never says "last page". */
@@ -57,21 +60,38 @@ const SCOPE_REFUSALS = new Set(["insufficientPermissions", "ACCESS_TOKEN_SCOPE_I
 const reasons = z.array(z.object({ reason: z.string().optional() })).optional();
 const errorAnswer = z.object({ error: z.object({ errors: reasons, details: reasons }) });
 
+/** The error a refused or failed answer stands for; `scope` is thrown when the grant lacks the right. */
+async function refusal(response: Response, scope: new (message: string) => Error): Promise<Error> {
+  if (response.status === 401) return new AccessExpired("Google did not take the access token");
+  if (response.status === 403) {
+    const body = errorAnswer.safeParse(await response.json().catch(() => null));
+    const given = body.success ? [...(body.data.error.errors ?? []), ...(body.data.error.details ?? [])] : [];
+    if (given.some((e) => e.reason && SCOPE_REFUSALS.has(e.reason))) {
+      return new scope("The token does not cover the calendar");
+    }
+  }
+  const Failure = response.status === 404 || response.status === 410 ? NotFound : Error;
+  return new Failure(`Google Calendar answered ${response.status}`);
+}
+
 async function get(accessToken: string, path: string, query: Record<string, string>): Promise<unknown> {
   const response = await request(`${calendarUrl()}${path}?${new URLSearchParams(query)}`, {
     headers: { authorization: `Bearer ${accessToken}` },
   });
   if (response.ok) return response.json();
-  if (response.status === 401) throw new AccessExpired("Google did not take the access token");
-  if (response.status === 403) {
-    const body = errorAnswer.safeParse(await response.json().catch(() => null));
-    const given = body.success ? [...(body.data.error.errors ?? []), ...(body.data.error.details ?? [])] : [];
-    if (given.some((e) => e.reason && SCOPE_REFUSALS.has(e.reason))) {
-      throw new AccessWithdrawn("The token does not cover the calendar");
-    }
-  }
-  const Failure = response.status === 404 || response.status === 410 ? NotFound : Error;
-  throw new Failure(`Google Calendar answered ${response.status}`);
+  throw await refusal(response, AccessWithdrawn);
+}
+
+/** A write. Google mails the guests about it, and keeps the call and the files an event carries. */
+async function send(accessToken: string, method: "POST" | "PATCH" | "DELETE", path: string, body?: EventBody) {
+  const query = new URLSearchParams({ sendUpdates: "all", conferenceDataVersion: "1", supportsAttachments: "true" });
+  const response = await request(`${calendarUrl()}${path}?${query}`, {
+    method,
+    headers: { authorization: `Bearer ${accessToken}`, ...(body && { "content-type": "application/json" }) },
+    body: body && JSON.stringify(body),
+  });
+  if (response.ok) return response;
+  throw await refusal(response, ChangeRefused);
 }
 
 async function pages<T>(
@@ -131,9 +151,6 @@ const eventAnswer = z.object({
     )
     .optional(),
 });
-
-/** The private property of a series that Hemmafix cut off from another: the first one's id. */
-export const ORIGIN_PROPERTY = "hemmafixSeries";
 
 /** The event as the app knows it, or null for one that is cancelled. */
 function known(answer: z.infer<typeof eventAnswer>): CalendarEvent | null {
@@ -197,4 +214,98 @@ export async function listEvents(
     eventAnswer,
   );
   return events.flatMap((answer) => known(answer) ?? []);
+}
+
+const storedTime = z.union([
+  z.object({ dateTime: z.iso.datetime({ offset: true }), timeZone: z.string().optional() }),
+  z.object({ date: z.iso.date() }),
+]);
+const storedAnswer = z.looseObject({
+  id: z.string(),
+  status: z.string().optional(),
+  start: storedTime.optional(),
+  end: storedTime.optional(),
+  originalStartTime: storedTime.optional(),
+  recurringEventId: z.string().optional(),
+  recurrence: z.array(z.string()).optional(),
+  creator: z.object({ email: z.string().optional() }).optional(),
+  organizer: z.object({ email: z.string().optional() }).optional(),
+  extendedProperties: z.object({ private: z.record(z.string(), z.string()).optional() }).optional(),
+});
+
+/** What a new series takes along from the event it is cut from. */
+const COPIED = [
+  "summary",
+  "description",
+  "location",
+  "attendees",
+  "reminders",
+  "colorId",
+  "transparency",
+  "visibility",
+  "guestsCanModify",
+  "guestsCanInviteOthers",
+  "guestsCanSeeOtherGuests",
+  "conferenceData",
+  "attachments",
+  "source",
+  "extendedProperties",
+];
+
+export type FoundEvent = StoredEvent & {
+  creator: { email: string | null; name: null } | null;
+  /** The calendar that organizes it. */
+  organizer: string | null;
+};
+
+/** An event or a series with everything a write is planned from, or null when it is deleted. */
+export async function getStored(accessToken: string, calendarId: string, id: string): Promise<FoundEvent | null> {
+  const answer = await getOne(accessToken, calendarId, id, storedAnswer);
+  if (!answer || answer.status === "cancelled" || !answer.start || !answer.end) return null;
+  return {
+    id: answer.id,
+    seriesId: answer.recurringEventId ?? null,
+    originalStart: answer.originalStartTime ?? null,
+    start: answer.start,
+    end: answer.end,
+    recurrence: answer.recurrence ?? [],
+    originSeriesId: answer.extendedProperties?.private?.[ORIGIN_PROPERTY] ?? null,
+    copy: Object.fromEntries(COPIED.flatMap((field) => (field in answer ? [[field, answer[field]]] : []))),
+    creator: answer.creator ? { email: answer.creator.email ?? null, name: null } : null,
+    organizer: answer.organizer?.email ?? null,
+  };
+}
+
+const instanceAnswer = z.object({ id: z.string(), start: eventTime.optional(), originalStartTime: eventTime.optional() });
+
+const instancesPath = (calendarId: string, seriesId: string) =>
+  `${eventsPath(calendarId)}/${encodeURIComponent(seriesId)}/instances`;
+
+/** All of a counted series' times, the removed ones too. */
+export function allInstances(accessToken: string, calendarId: string, seriesId: string) {
+  const query = { maxResults: "2500", showDeleted: "true" };
+  return pages(accessToken, instancesPath(calendarId, seriesId), query, instanceAnswer);
+}
+
+/** The first few of a series' times from `from`; a series without end has too many to ask for all. */
+export async function instancesFrom(accessToken: string, calendarId: string, seriesId: string, from: string) {
+  const query = { maxResults: "10", timeMin: from };
+  const page = z.object({ items: z.array(instanceAnswer).default([]) });
+  return page.parse(await get(accessToken, instancesPath(calendarId, seriesId), query)).items;
+}
+
+const eventPath = (calendarId: string, id: string) => `${eventsPath(calendarId)}/${encodeURIComponent(id)}`;
+
+export async function patchEvent(accessToken: string, calendarId: string, id: string, body: EventBody) {
+  await send(accessToken, "PATCH", eventPath(calendarId, id), body);
+}
+
+export async function deleteEvent(accessToken: string, calendarId: string, id: string) {
+  await send(accessToken, "DELETE", eventPath(calendarId, id));
+}
+
+/** Makes the event, and gives its id. */
+export async function insertEvent(accessToken: string, calendarId: string, body: EventBody): Promise<string> {
+  const response = await send(accessToken, "POST", eventsPath(calendarId), body);
+  return z.object({ id: z.string() }).parse(await response.json()).id;
 }

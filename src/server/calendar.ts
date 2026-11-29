@@ -159,6 +159,14 @@ async function ruleOf(token: string, calendar: string, series: string, fresh: bo
   }
 }
 
+/**
+ * After a write the rules are read anew. With a grant, its token is asked for anew too.
+ */
+export function forgetCalendarReadings(grant?: Grant) {
+  if (grant) tokens.delete(grant.id);
+  rules.clear();
+}
+
 /** Gives each occurrence its series' rule. */
 async function withRules(token: string, calendar: string, events: CalendarEvent[], open: string | undefined) {
   const openSeries = events.find((e) => e.id === open)?.seriesId;
