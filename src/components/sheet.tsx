@@ -39,19 +39,22 @@ export function FloatingAdd({
  * A sheet sliding up from the bottom on a phone, a dialog in the middle on a desktop, on the
  * browser's own `<dialog>`: Esc, a press outside, ✕ and a swipe down close it, and Tab stays
  * inside. Render it only while open, so closing discards what was typed. Focus goes to
- * `focusRef` when given, and back to `returnFocusTo` on close.
+ * `focusRef` when given, and back to `returnFocusTo` on close. With `keepScroll` the page behind
+ * stays exactly where it was, while the sheet is open and when it closes.
  */
 export function Sheet({
   title,
   onClose,
   returnFocusTo,
   focusRef,
+  keepScroll = false,
   children,
 }: {
   title: string;
   onClose: () => void;
   returnFocusTo: RefObject<HTMLElement | null>;
   focusRef?: RefObject<HTMLElement | null>;
+  keepScroll?: boolean;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -66,9 +69,9 @@ export function Sheet({
     focusRef?.current?.focus();
     return () => {
       dialog.close();
-      opener?.focus();
+      opener?.focus({ preventScroll: keepScroll });
     };
-  }, [returnFocusTo, focusRef]);
+  }, [returnFocusTo, focusRef, keepScroll]);
 
   const start = (e: TouchEvent) => {
     dragFrom.current = e.touches[0]?.clientY ?? null;
@@ -82,10 +85,14 @@ export function Sheet({
     }
   };
 
+  // A finger on the sheet's top drags the sheet, never the page behind it.
+  const dragZone = keepScroll ? "touch-none" : "";
+
   return (
     <dialog
       ref={ref}
       aria-labelledby={titleId}
+      data-keep-scroll={keepScroll || undefined}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -93,21 +100,21 @@ export function Sheet({
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl bg-background p-0 text-foreground shadow-lg backdrop:bg-black/45 max-sm:mx-0 max-sm:mt-auto max-sm:mb-0 max-sm:max-h-[92dvh] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-background p-0 text-foreground shadow-lg backdrop:bg-black/45 max-sm:mx-0 max-sm:mt-auto max-sm:mb-0 max-sm:max-h-[92dvh] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none"
     >
       <div className="p-4">
-        <div onTouchStart={start} onTouchMove={move} onTouchEnd={() => (dragFrom.current = null)} className="-mx-4 -mt-4 px-4 pt-2 sm:hidden">
+        <div onTouchStart={start} onTouchMove={move} onTouchEnd={() => (dragFrom.current = null)} className={`-mx-4 -mt-4 px-4 pt-2 sm:hidden ${dragZone}`}>
           <div aria-hidden className="mx-auto h-1 w-10 rounded-full bg-border" />
         </div>
-        <div onTouchStart={start} onTouchMove={move} onTouchEnd={() => (dragFrom.current = null)} className="mb-3 flex items-center justify-between">
-          <h2 id={titleId} className="font-medium">
+        <div onTouchStart={start} onTouchMove={move} onTouchEnd={() => (dragFrom.current = null)} className={`mb-3 flex items-center justify-between gap-2 ${dragZone}`}>
+          <h2 id={titleId} className="min-w-0 font-medium wrap-anywhere">
             {title}
           </h2>
           <button
             type="button"
             aria-label="Stäng"
             onClick={onClose}
-            className="flex size-11 items-center justify-center rounded-lg text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <X className="size-5" aria-hidden />
           </button>

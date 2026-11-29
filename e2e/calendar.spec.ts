@@ -64,7 +64,7 @@ for (const [person, role] of [
   ["anna", "adult"],
   ["bo", "child"],
 ] as const) {
-  test(`${role === "adult" ? "an adult" : "a child"} sees the coming days, read only`, async ({ page, context, google }) => {
+  test(`${role === "adult" ? "an adult" : "a child"} sees the coming days`, async ({ page, context, google }) => {
     google.events = [
       // Over as the day begins, and not over until it ends: the same at any time of day.
       timed("Simskola", 0, "00:00", "00:00", "Valhallabadet"),
@@ -100,8 +100,10 @@ for (const [person, role] of [
     await expect(card(page, "Simskola")).toHaveCSS("opacity", "0.45");
     await expect(card(page, "Kalas hos Ali")).toHaveCSS("opacity", "1");
 
-    // Nothing in the list can be pressed or reached with Tab.
-    await expect(page.getByRole("list").locator("a, button, input, [tabindex]")).toHaveCount(0);
+    // Every card is a button, the ended one too, and holds nothing else to press.
+    const cards = page.getByRole("main").getByRole("listitem");
+    await expect(cards.getByRole("button")).toHaveCount(await cards.count());
+    await expect(cards.locator("a, input, [tabindex]")).toHaveCount(0);
     await expect(dot(page)).toHaveCount(0);
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Uppgifter" })).toBeVisible();
