@@ -2,7 +2,7 @@
 // access. Everything is read from Google afresh before it is written, and who may write is
 // decided here, from what Google holds. Nothing is stored.
 import "server-only";
-import { hasChangeScope, type CalendarView } from "@/lib/calendar";
+import { hasChangeScope, type CalendarEventTime, type CalendarView } from "@/lib/calendar";
 import { addDays, todayIso } from "@/lib/dates";
 import { isCreator } from "@/lib/event-details";
 import { planChange, planRemoval, type Operation, type Show } from "@/lib/event-writes";
@@ -108,6 +108,8 @@ async function writing(
   }
 }
 
+const instant = (time: CalendarEventTime) => Date.parse("date" in time ? time.date : time.dateTime);
+
 /** Carries out a planned write, and gives the id of the event it made, if it made one. */
 async function carryOut({ token, family, target, series }: Opened, operation: Operation): Promise<string | null> {
   switch (operation.kind) {
@@ -126,7 +128,8 @@ async function carryOut({ token, family, target, series }: Opened, operation: Op
         const old = await getStored(token, family, operation.end.id);
         // The answer can be lost after the series ended.
         if (old && old.recurrence.join() === operation.end.recurrence.join()) return made;
-        if (series && old?.recurrence.join() === series.recurrence.join()) await deleteEvent(token, target, made);
+        // Not ended, or deleted meanwhile: the new series would be a second copy.
+        if (!old || old.recurrence.join() === series?.recurrence.join()) await deleteEvent(token, target, made);
         throw error;
       }
       return made;
@@ -141,9 +144,10 @@ async function shown({ token, target }: Opened, show: Show, made: string | null)
   try {
     // A day earlier, so no time zone cuts the first one off.
     const asked = await instancesFrom(token, target, seriesId, `${addDays(show.from, -1)}T00:00:00Z`);
-    const first = asked
-      .filter((i) => i.start && todayIso(new Date("date" in i.start ? i.start.date : i.start.dateTime)) >= show.from)
-      .sort((a, b) => a.id.localeCompare(b.id))[0];
+    const [first] = asked
+      .flatMap(({ id, start }) => (start ? [{ id, at: instant(start) }] : []))
+      .filter(({ at }) => todayIso(new Date(at)) >= show.from)
+      .sort((a, b) => a.at - b.at);
     return first?.id ?? seriesId;
   } catch (error) {
     // The change is made; the next reading finds the event.
@@ -162,11 +166,9 @@ export async function changeCalendarEvent(viewer: Viewer, input: unknown): Promi
       const { token, target, event, series } = opened;
       let before = 0;
       if (series && event.originalStart && scope === "following" && series.recurrence.some((l) => l.includes("COUNT="))) {
-        const start = (time: { date: string } | { dateTime: string }) =>
-          Date.parse("date" in time ? time.date : time.dateTime);
-        const split = start(event.originalStart);
+        const split = instant(event.originalStart);
         const all = await allInstances(token, target, series.id);
-        before = all.filter((i) => i.originalStartTime && start(i.originalStartTime) < split).length;
+        before = all.filter((i) => i.originalStartTime && instant(i.originalStartTime) < split).length;
       }
       const plan = planChange({ event, series, changes, scope, before });
       const made = await carryOut(opened, plan.operation);

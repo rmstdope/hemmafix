@@ -246,8 +246,11 @@ export function endBefore(lines: readonly string[], start: { date: string } | { 
       : compactInstant(new Date(Date.parse(start.dateTime) - 1000));
   return lines.map((line) => {
     if (!isRule(line)) return line;
-    const kept = line.split(";").filter((part) => !/^(RRULE:)?(COUNT|UNTIL)=/.test(part));
-    return [...kept, `UNTIL=${until}`].join(";");
+    const kept = line
+      .slice("RRULE:".length)
+      .split(";")
+      .filter((part) => !/^(COUNT|UNTIL)=/.test(part));
+    return `RRULE:${[...kept, `UNTIL=${until}`].join(";")}`;
   });
 }
 

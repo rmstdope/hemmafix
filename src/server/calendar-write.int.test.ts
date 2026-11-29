@@ -308,6 +308,30 @@ describe("this and the following times", () => {
     ]);
   });
 
+  it("takes the new series away again when the old one was deleted meanwhile", async () => {
+    fail = (method) => {
+      if (method !== "PATCH") return undefined;
+      held.delete("s");
+      held.delete("s_20261206T090000Z");
+      return { status: 410 };
+    };
+
+    expect(await split()).toEqual({ result: "gone" });
+    expect(writes.map((w) => [w.method, w.id])).toEqual([
+      ["POST", null],
+      ["DELETE", "fresh"],
+    ]);
+  });
+
+  it("shows the earliest of the new series' times, whatever their ids", async () => {
+    instances = [
+      { ...occurrence("fresh", "2026-12-13"), id: "a" },
+      { ...occurrence("fresh", "2026-12-06"), id: "b" },
+    ];
+
+    expect(await split()).toMatchObject({ eventId: "b" });
+  });
+
   it("keeps the new series when the old one did end although the answer was lost", async () => {
     let lost = false;
     fail = (method) => {

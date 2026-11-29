@@ -177,6 +177,12 @@ describe("a series cut in two", () => {
     ]);
   });
 
+  it("ends a rule whose parts come in any order", () => {
+    expect(endBefore(["RRULE:COUNT=5;FREQ=WEEKLY"], { date: "2026-12-13" })).toEqual([
+      "RRULE:FREQ=WEEKLY;UNTIL=20261212",
+    ]);
+  });
+
   it("leaves the rest of a counted series to the second part", () => {
     expect(countLess(lines, 2)).toEqual(["EXDATE:20261206T090000Z", "RRULE:FREQ=WEEKLY;COUNT=8;BYDAY=SU"]);
     expect(countLess(["RRULE:FREQ=DAILY"], 2)).toEqual(["RRULE:FREQ=DAILY"]);

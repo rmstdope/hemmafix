@@ -268,7 +268,7 @@ test("an own rule is set with Anpassad…, and read back in words", async ({ pag
   await expect(sheet(page)).toContainText(`Varannan ${weekday}, 3 gånger`);
 });
 
-test("a rule the form cannot show is left as it is", { tag: RUN_ONCE }, async ({ page, context, google }) => {
+test("a rule the form cannot show is left as it is", async ({ page, context, google }) => {
   const { event, series } = weekly();
   google.events = [event];
   google.series = [{ ...series, recurrence: ["RRULE:FREQ=MONTHLY;BYDAY=MO;BYSETPOS=1"] }];
