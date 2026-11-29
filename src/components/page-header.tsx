@@ -29,7 +29,7 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   return (
-    <PartBar className="@container mb-3">
+    <PartBar className="mb-3" headerClassName="@container">
       <div className={cn("flex flex-wrap items-start justify-between gap-x-2 [--header-w:100cqw]", lowered ? "gap-y-0.5" : "gap-y-1")}>
         <div className="min-w-0 grow">
           <PartTitle name={title} />

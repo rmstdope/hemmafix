@@ -17,8 +17,8 @@ const UNDER_GAP = 6;
 let slim = false;
 let owner: HTMLElement | null = null;
 const listeners = new Set<() => void>();
-const setSlim = (header: HTMLElement, next: boolean) => {
-  owner = header;
+const setSlim = (bar: HTMLElement, next: boolean) => {
+  owner = bar;
   if (next === slim) return;
   slim = next;
   listeners.forEach((listener) => listener());
@@ -31,26 +31,27 @@ const subscribe = (listener: () => void) => {
 export const useBarSlim = () => useSyncExternalStore(subscribe, () => slim, () => false);
 
 /**
- * Shrinks `header` into the slim bar as the page scrolls, and lays the frost behind everything
- * that stays at the top. It writes inline styles, so that every frame follows the finger without
- * a render, and takes all of them away when the page is left. The header keeps its height in the
- * page (its margin grows by what it loses), so shrinking never moves the content under it.
+ * Shrinks the header in `bar` into the slim bar as the page scrolls, and lays the frost behind
+ * everything that stays at the top. It writes inline styles, so that every frame follows the finger without
+ * a render, and takes all of them away when the page is left. Only the bar's body shrinks: the
+ * sticky box around it keeps the full header's height, empty below the body, so shrinking never
+ * moves the content or changes how far the page scrolls.
  */
-function control(header: HTMLElement, frost: HTMLElement) {
-  const main = header.closest("main");
-  const find = (selector: string) => header.querySelector<HTMLElement>(selector);
+function control(bar: HTMLElement, frost: HTMLElement) {
+  const main = bar.closest("main");
+  const body = bar.firstElementChild as HTMLElement;
+  const find = (selector: string) => bar.querySelector<HTMLElement>(selector);
   const under = () => main?.querySelector<HTMLElement>("[data-bar-under]") ?? null;
   const strips = [...document.querySelectorAll<HTMLElement>("[data-top-strip]")];
-  const margin = parseFloat(getComputedStyle(header).marginBottom);
   /** The sizes at the top of the page, and the scroll the shrink takes. */
-  let natural = { header: 0, title: 0, fold: 0, controls: 0 };
+  let natural = { bar: 0, title: 0, fold: 0, controls: 0 };
   let distance = 1;
 
   const shape = (progress: number) => {
     const title = find("[data-bar-title]");
     const box = find("[data-bar-title-box]");
     const fold = find("[data-bar-fold]");
-    header.style.cssText = progress
+    body.style.cssText = progress
       ? `padding-top: max(${between(16, 8, progress)}px, env(safe-area-inset-top)); padding-bottom: ${between(0, 6, progress)}px`
       : "";
     if (title) {
@@ -83,43 +84,44 @@ function control(header: HTMLElement, frost: HTMLElement) {
     }
   };
 
-  /** Draws the bar for where the page is scrolled to. */
-  const update = () => {
+  /** Lays the frost behind the header and whatever stays under it. */
+  const draw = () => {
     const progress = shrinkProgress(window.scrollY, distance);
-    // The page is never shorter while the header is being resized, or the scroll would jump.
-    header.style.marginBottom = "100vh";
-    const height = header.style.marginBottom;
-    shape(progress);
-    header.style.marginBottom = height;
-    const lost = natural.header - header.getBoundingClientRect().height;
-    header.style.marginBottom = progress ? `${margin + lost}px` : "";
-    setSlim(header, progress === 1);
-
-    const below = under();
     frost.style.visibility = progress ? "visible" : "hidden";
     frost.style.opacity = `${progress}`;
-    frost.style.height = `${bandBottom(header.getBoundingClientRect().bottom, below?.getBoundingClientRect() ?? null)}px`;
+    frost.style.height = `${bandBottom(body.getBoundingClientRect().bottom, under()?.getBoundingClientRect() ?? null)}px`;
+  };
+
+  /** Draws the bar for where the page is scrolled to. */
+  let frame = 0;
+  const update = () => {
+    const progress = shrinkProgress(window.scrollY, distance);
+    shape(progress);
+    setSlim(bar, progress === 1);
+    draw();
+    // What stays under the header may not have settled there until the next frame.
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(draw);
   };
 
   /** Reads the full and the slim header's sizes again, after what is in it has changed. */
   const measure = () => {
-    header.style.marginBottom = "100vh";
+    bar.style.height = "";
     shape(0);
-    header.style.marginBottom = "100vh";
     const height = (selector: string) => find(selector)?.getBoundingClientRect().height ?? 0;
     const title = find("[data-bar-title]")?.getBoundingClientRect();
     const controls = find("[data-bar-controls]")?.getBoundingClientRect();
     natural = {
-      header: header.getBoundingClientRect().height,
+      bar: bar.getBoundingClientRect().height,
       title: title?.height ?? 0,
       fold: height("[data-bar-fold]"),
       // Controls on a row of their own (a narrow phone) leave the title where it is.
       controls: title && controls && controls.top < title.bottom ? controls.height : 0,
     };
+    bar.style.height = `${natural.bar}px`;
     shape(1);
-    header.style.marginBottom = "100vh";
-    const slimHeight = header.getBoundingClientRect().height;
-    distance = shrinkDistance(natural.header, slimHeight);
+    const slimHeight = body.getBoundingClientRect().height;
+    distance = shrinkDistance(natural.bar, slimHeight);
     const strip = strips.find((el) => el.offsetHeight > 0)?.getBoundingClientRect().height ?? 0;
     main?.style.setProperty("--bar-top", `${strip}px`);
     main?.style.setProperty("--bar-under", `${strip + slimHeight}px`);
@@ -129,7 +131,7 @@ function control(header: HTMLElement, frost: HTMLElement) {
   // Focus moved with the keyboard may land on something under the bar: scroll it clear.
   const reveal = ({ target }: FocusEvent) => {
     if (!(target instanceof HTMLElement) || target === main || !main?.contains(target)) return;
-    if (header.contains(target) || under()?.contains(target) || target.closest("dialog")) return;
+    if (bar.contains(target) || under()?.contains(target) || target.closest("dialog")) return;
     requestAnimationFrame(() => {
       if (!target.matches(":focus-visible") || frost.style.visibility !== "visible") return;
       const by = hiddenBy(target.getBoundingClientRect().top, frost.getBoundingClientRect().bottom);
@@ -153,6 +155,7 @@ function control(header: HTMLElement, frost: HTMLElement) {
 
   return () => {
     live = false;
+    cancelAnimationFrame(frame);
     changes.disconnect();
     sizes.disconnect();
     moved.disconnect();
@@ -160,10 +163,10 @@ function control(header: HTMLElement, frost: HTMLElement) {
     window.removeEventListener("resize", measure);
     document.removeEventListener("focusin", reveal);
     shape(0);
-    header.style.cssText = "";
+    bar.style.cssText = "";
     frost.style.cssText = "";
     // The variables stay on <main>: the next page to use it writes its own, perhaps already has.
-    if (owner === header) setSlim(header, false);
+    if (owner === bar) setSlim(bar, false);
   };
 }
 
@@ -173,19 +176,31 @@ function control(header: HTMLElement, frost: HTMLElement) {
  * It must be a child of something as tall as the page, or it would not stay, and the `<main>` it
  * is in keeps its `pt-4`, which this takes over.
  */
-export function PartBar({ className, children }: { className?: string; children: ReactNode }) {
-  const header = useRef<HTMLElement>(null);
+export function PartBar({
+  className,
+  headerClassName,
+  children,
+}: {
+  /** The bar's own, such as the room under it. */
+  className?: string;
+  headerClassName?: string;
+  children: ReactNode;
+}) {
+  const bar = useRef<HTMLDivElement>(null);
   const frost = useRef<HTMLDivElement>(null);
 
-  useLayoutEffect(() => control(header.current!, frost.current!), []);
+  useLayoutEffect(() => control(bar.current!, frost.current!), []);
 
   return (
     <>
       <PageMark attributes={{ "data-part-bar": "" }} />
       <div ref={frost} aria-hidden data-bar-frost className="bar-frost invisible fixed inset-x-0 top-0 z-[33] mx-auto max-w-2xl [overflow-anchor:none]" />
-      <header ref={header} className={cn("sticky top-(--bar-top,0px) z-35 -mt-4 pt-4 [overflow-anchor:none]", className)}>
-        {children}
-      </header>
+      {/* The box takes no presses: below a shrunk body it lies over the content. */}
+      <div ref={bar} data-bar className={cn("pointer-events-none sticky top-(--bar-top,0px) z-35 -mt-4 [overflow-anchor:none]", className)}>
+        <div data-bar-body className="pointer-events-auto pt-4">
+          <header className={headerClassName}>{children}</header>
+        </div>
+      </div>
     </>
   );
 }

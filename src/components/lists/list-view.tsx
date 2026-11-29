@@ -177,7 +177,7 @@ export function ListView({
   return (
     <div data-hydrated={hydrated}>
       {/* Who sees the list has a row of its own under the name, so ⋯ stays on the name's row and comes first for Tab. */}
-      <PartBar className="mb-4 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1">
+      <PartBar className="mb-4" headerClassName="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1">
         <Link
           href="/listor"
           aria-label="Tillbaka"

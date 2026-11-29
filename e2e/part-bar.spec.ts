@@ -14,8 +14,8 @@ const HOME = "Familjen E2E";
 const h1 = (page: Page, name: string) => page.getByRole("heading", { level: 1, name, exact: true });
 const toTop = (page: Page, name: string) => page.getByRole("button", { name: `${name}, till toppen`, exact: true });
 const frost = (page: Page) => page.locator("[data-bar-frost]:visible");
-/** The shown page's header; Next keeps the pages that were left, hidden. */
-const header = (page: Page) => page.locator("main:visible header");
+/** The shown page's bar, around its header; Next keeps the pages that were left, hidden. */
+const header = (page: Page) => page.locator("main:visible [data-bar-body]");
 const under = (page: Page) => page.locator("main:visible [data-bar-under]");
 const desktop = () => test.info().project.name === "desktop";
 
@@ -50,7 +50,7 @@ async function expectSlim(page: Page, name: string) {
   await expect(h1(page, name)).toHaveCSS("font-size", "16px");
   const strip = await stripBottom(page);
   await expect.poll(async () => (await box(header(page))).y).toBeCloseTo(strip, 0);
-  await expect(page.locator("main:visible header [data-bar-fold]")).toBeHidden();
+  await expect(page.locator("main:visible [data-bar] [data-bar-fold]")).toBeHidden();
   await expect(frost(page)).toHaveCSS("opacity", "1");
   await expect(frost(page)).toHaveCSS("backdrop-filter", "blur(14px)");
   expect((await box(frost(page))).y).toBe(0);
@@ -60,7 +60,7 @@ async function expectSlim(page: Page, name: string) {
 async function expectFull(page: Page, name: string) {
   await expect(h1(page, name)).toHaveCSS("font-size", "20px");
   await expect(toTop(page, name)).toHaveCount(0);
-  await expect(page.locator("main:visible header [data-bar-fold]")).toBeVisible();
+  await expect(page.locator("main:visible [data-bar] [data-bar-fold]")).toBeVisible();
   await expect(frost(page)).toHaveCount(0);
 }
 
@@ -78,7 +78,7 @@ test("Listor's header shrinks with the scroll into a slim frosted bar, and grows
   await scrollTo(page, 10);
   await expect.poll(async () => parseFloat(await style(h1(page, "Listor"), "font-size"))).toBeLessThan(20);
   expect(parseFloat(await style(h1(page, "Listor"), "font-size"))).toBeGreaterThan(16);
-  const opacity = Number(await style(page.locator("main:visible header [data-bar-fold]"), "opacity"));
+  const opacity = Number(await style(page.locator("main:visible [data-bar] [data-bar-fold]"), "opacity"));
   expect(opacity).toBeGreaterThan(0);
   expect(opacity).toBeLessThan(1);
   await expect(toTop(page, "Listor")).toHaveCount(0);
