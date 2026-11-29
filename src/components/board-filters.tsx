@@ -138,6 +138,7 @@ export function FilterHeader(props: Props & { title: string; subtitle?: string; 
         role="group"
         aria-label="Filter"
         hidden={!open}
+        data-over-bar={floating ? "" : undefined}
         className={cn(
           "sky-box space-y-3 rounded-xl border p-3",
           floating

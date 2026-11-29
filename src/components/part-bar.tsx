@@ -47,7 +47,11 @@ function control(bar: HTMLElement, frost: HTMLElement) {
   let natural = { bar: 0, title: 0, fold: 0, controls: 0 };
   let distance = 1;
 
+  /** The progress the header was last shaped to: most scrolling is done fully shrunk. */
+  let shaped: number | null = null;
+
   const shape = (progress: number) => {
+    shaped = progress;
     const title = find("[data-bar-title]");
     const box = find("[data-bar-title-box]");
     const fold = find("[data-bar-fold]");
@@ -96,7 +100,7 @@ function control(bar: HTMLElement, frost: HTMLElement) {
   let frame = 0;
   const update = () => {
     const progress = shrinkProgress(window.scrollY, distance);
-    shape(progress);
+    if (progress !== shaped) shape(progress);
     setSlim(bar, progress === 1);
     draw();
     // What stays under the header may not have settled there until the next frame.
@@ -131,7 +135,9 @@ function control(bar: HTMLElement, frost: HTMLElement) {
   // Focus moved with the keyboard may land on something under the bar: scroll it clear.
   const reveal = ({ target }: FocusEvent) => {
     if (!(target instanceof HTMLElement) || target === main || !main?.contains(target)) return;
-    if (bar.contains(target) || under()?.contains(target) || target.closest("dialog")) return;
+    if (bar.contains(target) || under()?.contains(target)) return;
+    // What lies over the bar (a dialog, a floating panel) is not under it.
+    if (target.closest("dialog, [data-over-bar]")) return;
     requestAnimationFrame(() => {
       if (!target.matches(":focus-visible") || frost.style.visibility !== "visible") return;
       const by = hiddenBy(target.getBoundingClientRect().top, frost.getBoundingClientRect().bottom);
@@ -142,8 +148,9 @@ function control(bar: HTMLElement, frost: HTMLElement) {
   measure();
   let live = true;
   void document.fonts.ready.then(() => live && measure());
-  // Content that comes, goes or changes (the picture streaming in, a chip, a renamed list).
-  const changes = new MutationObserver(measure);
+  // What is in the header decides its sizes (the picture streaming in, a renamed list); what
+  // comes and goes elsewhere (a chip) only where the frost ends.
+  const changes = new MutationObserver((records) => (records.some((r) => bar.contains(r.target)) ? measure() : draw()));
   if (main) changes.observe(main, { subtree: true, childList: true, characterData: true });
   const sizes = new ResizeObserver(measure);
   strips.forEach((strip) => sizes.observe(strip));

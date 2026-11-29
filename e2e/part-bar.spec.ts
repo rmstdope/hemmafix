@@ -191,12 +191,42 @@ test("Uppgifter keeps the day tabs under the slim bar, and another day starts th
   await expectFull(page, "Uppgifter");
 });
 
+test("a live update leaves a page scrolled to its very end there", async ({ page, context }) => {
+  const { room } = await longBoard(context);
+  await openBoard(page);
+  await toBottom(page);
+  await expectSlim(page, "Uppgifter");
+  const end = await scrollY(page);
+
+  for (let i = 1; i <= 3; i++) {
+    await seedChore({ title: `Ny ${i}`, roomId: room, recurrence: null, dueDate: addDays(todayIso(), 1) });
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(page.getByRole("tab", { name: /^Imorgon/ })).toContainText(`${14 + i}`);
+    expect(await scrollY(page)).toBe(end);
+  }
+});
+
 test("a filter's chips stay in the bar, and the panel opens over it", async ({ page, context }) => {
   await longBoard(context);
   await openBoard(page);
   await toBottom(page);
   await expectSlim(page, "Uppgifter");
   const plain = (await box(frost(page))).height;
+
+  // Opened and walked by keyboard.
+  const panel = page.getByRole("group", { name: "Filter" }).getByRole("combobox", { name: "Rum" });
+  await page.getByRole("button", { name: "Filtrera" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  const at = await scrollY(page);
+  // A phone has the picture's controls between the filter button and the panel.
+  for (let i = 0; i < 6 && !(await panel.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab");
+  await expect(panel).toBeFocused();
+  // Tabbing into the panel, which lies over the tabs, leaves the page where it is. The bar answers
+  // focus a frame later.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  expect(await scrollY(page)).toBe(at);
+  await page.keyboard.press("Escape");
 
   const rooms = await filterSelect(page, "Rum");
   await expect(rooms).toBeInViewport({ ratio: 1 });
