@@ -363,6 +363,25 @@ describe("what an event's sheet shows", () => {
     });
   });
 
+  it("leaves out the family calendar's own entry, which Google marks as itself in whatever form", async () => {
+    await grant("bo");
+    google.events = () => ({
+      body: {
+        items: [
+          {
+            ...event("Diska köksfläktfilter"),
+            creator: { email: FAMILY, displayName: "Familjen Kurelid", self: true },
+            attendees: [
+              { email: FAMILY.toUpperCase(), displayName: "Familjen Kurelid", self: true, responseStatus: "declined" },
+            ],
+          },
+        ],
+      },
+    });
+
+    expect(details(await readCalendar(bo, AT))["Diska köksfläktfilter"]).toMatchObject({ guests: [] });
+  });
+
   const occurrence = (id: string, series: string) => ({ ...event(id), recurringEventId: series });
   const series = (rule: string) => ({
     body: { id: "serie", recurrence: [rule], start: { dateTime: "2026-11-07T15:00:00+01:00" } },

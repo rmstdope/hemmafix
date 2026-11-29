@@ -92,6 +92,10 @@ export function eventDetails(event: CalendarEvent, reading: Reading): EventDetai
   const atHome = new Map(members.map((m) => [m.email.toLowerCase(), firstName(m.name)]));
   const nameOf = ({ email, name }: CalendarPerson) =>
     (email ? atHome.get(email.toLowerCase()) : undefined) || oneLine(name) || email || null;
+  // Rooms are booked, not invited, and the family calendar is where the event is.
+  const invited = (event.guests ?? []).filter(
+    (guest) => !guest.resource && !guest.self && guest.email?.toLowerCase() !== calendarId.toLowerCase(),
+  );
   const seriesId = event.seriesId ?? null;
   return {
     id: event.id,
@@ -102,18 +106,13 @@ export function eventDetails(event: CalendarEvent, reading: Reading): EventDetai
     place: place(event.location),
     notes: noteParts(event.description),
     repeats: seriesId ? (event.rule ? repeatLabel(event.rule) : OTHER_REPEAT) : null,
-    guests: (event.guests ?? []).flatMap((guest) => {
-      // Rooms are booked, not invited, and the family calendar is where the event is.
-      if (guest.resource || guest.email === calendarId) return [];
+    guests: invited.flatMap((guest) => {
       const name = nameOf(guest);
       return name ? [{ name, answer: ANSWERS[guest.answer ?? ""] ?? "Har inte svarat" }] : [];
     }),
     creator: event.creator ? nameOf(event.creator) : null,
     form: isCreator(event.creator, viewerEmail) ? formFrom(event) : null,
-    guestMail: (event.guests ?? []).some(
-      ({ resource, email }) =>
-        !resource && email !== calendarId && email?.toLowerCase() !== viewerEmail.toLowerCase(),
-    ),
+    guestMail: invited.some(({ email }) => email?.toLowerCase() !== viewerEmail.toLowerCase()),
   };
 }
 
