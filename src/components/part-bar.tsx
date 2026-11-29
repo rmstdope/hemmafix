@@ -10,10 +10,15 @@ const SLIM_LINE = 24;
 /** The space between what stays under the header and the content: the block's `mb-1.5`. */
 const UNDER_GAP = 6;
 
-/** Whether the shown page's header is fully shrunk. Only one page at a time controls it. */
+/**
+ * Whether the shown page's header is fully shrunk. The page that wrote last owns it: a page being
+ * replaced is cleaned up only after the new one has started, and must not undo it.
+ */
 let slim = false;
+let owner: HTMLElement | null = null;
 const listeners = new Set<() => void>();
-const setSlim = (next: boolean) => {
+const setSlim = (header: HTMLElement, next: boolean) => {
+  owner = header;
   if (next === slim) return;
   slim = next;
   listeners.forEach((listener) => listener());
@@ -32,7 +37,6 @@ export const useBarSlim = () => useSyncExternalStore(subscribe, () => slim, () =
  * page (its margin grows by what it loses), so shrinking never moves the content under it.
  */
 function control(header: HTMLElement, frost: HTMLElement) {
-  const root = document.documentElement;
   const main = header.closest("main");
   const find = (selector: string) => header.querySelector<HTMLElement>(selector);
   const under = () => main?.querySelector<HTMLElement>("[data-bar-under]") ?? null;
@@ -89,7 +93,7 @@ function control(header: HTMLElement, frost: HTMLElement) {
     header.style.marginBottom = height;
     const lost = natural.header - header.getBoundingClientRect().height;
     header.style.marginBottom = progress ? `${margin + lost}px` : "";
-    setSlim(progress === 1);
+    setSlim(header, progress === 1);
 
     const below = under();
     frost.style.visibility = progress ? "visible" : "hidden";
@@ -117,8 +121,8 @@ function control(header: HTMLElement, frost: HTMLElement) {
     const slimHeight = header.getBoundingClientRect().height;
     distance = shrinkDistance(natural.header, slimHeight);
     const strip = strips.find((el) => el.offsetHeight > 0)?.getBoundingClientRect().height ?? 0;
-    root.style.setProperty("--bar-top", `${strip}px`);
-    root.style.setProperty("--bar-under", `${strip + slimHeight}px`);
+    main?.style.setProperty("--bar-top", `${strip}px`);
+    main?.style.setProperty("--bar-under", `${strip + slimHeight}px`);
     update();
   };
 
@@ -158,9 +162,8 @@ function control(header: HTMLElement, frost: HTMLElement) {
     shape(0);
     header.style.cssText = "";
     frost.style.cssText = "";
-    root.style.removeProperty("--bar-top");
-    root.style.removeProperty("--bar-under");
-    setSlim(false);
+    // The variables stay on <main>: the next page to use it writes its own, perhaps already has.
+    if (owner === header) setSlim(header, false);
   };
 }
 

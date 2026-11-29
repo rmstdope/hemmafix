@@ -176,6 +176,7 @@ test("Uppgifter keeps the day tabs under the slim bar, and another day starts th
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(page.getByRole("tab", { name: /^Nu/ })).toContainText("17");
   expect(await box(frost(page))).toEqual(before);
+  await expectSlim(page, "Uppgifter");
 
   // A day with nothing to scroll: the full header again.
   await page.getByRole("tab", { name: /^Senare/ }).click();
