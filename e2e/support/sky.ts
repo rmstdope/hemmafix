@@ -40,7 +40,8 @@ export const pieceTops = (box: Locator) =>
 
 /** Stops the page's clock, and answers how long it is until the next pass starts (and a little in). */
 export async function pausedClock(page: Page) {
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 100);
+  // Far enough ahead that the page's clock has not passed it by the time the call arrives.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000);
   const now = await page.evaluate(() => performance.now());
   let start = passStart(now);
   if (start <= now) {

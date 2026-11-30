@@ -24,17 +24,29 @@
 
 **Seen before.** No.
 
-## The calendar change specs fail now and then on the stand-in Google
+## The calendar change specs failed now and then, here and in CI
 
-**What happened.** `e2e/calendar-change.spec.ts` failed once in each of two full local runs and once in a partial one (lines 214 and 271), beside "could not read Google Calendar: fetch failed". Line 214 also failed 3 of 30 repeats on `main`'s `src`.
+**What happened.** `e2e/calendar-change.spec.ts` (lines 214 and 279) failed in local full runs and in CI shard 1, beside "could not read Google Calendar: fetch failed". I first blamed that message and kept-alive connections to the stand-in Google; closing them changed nothing (23 of 60 still failed).
 
-**Why.** Not established. A likely cause is the app server reusing a kept-alive connection to the previous test's closed stand-in (`e2e/support/google.ts`). The 30-repeat run may also carry state between repeats.
+**Why.** The app keeps a series' rule for five minutes (`src/server/calendar.ts`), and every test used the series id `serie` with its own rule, so a form could open on an earlier test's rule.
 
-**Cost.** Re-runs and a comparison build of `main`.
+**Cost.** Several full runs, one wrong hypothesis and a CI round.
 
-**Prevent by.** A bug bead for `e2e/support/google.ts` and its callers; CI fails on a flaky test.
+**Prevent by.** Done: `weekly()` gives each test its own series id (80 of 80 repeats pass). A new calendar spec must not share a series id between different rules.
 
 **Seen before.** `grep` of `docs/retrospectives/` for "fetch failed" and "calendar-change" found nothing.
+
+## The sky specs could pause the clock in the past
+
+**What happened.** CI shard 6 failed `e2e/kalas.spec.ts:244` with "Cannot fast-forward to the past".
+
+**Why.** `pausedClock` (`e2e/support/sky.ts`) paused 100 ms after a time read from the page; a slower round trip passes it. Reproduced by adding a 200 ms delay.
+
+**Cost.** One CI round.
+
+**Prevent by.** Done: the margin is one second.
+
+**Seen before.** Not searched for under another symptom.
 
 ## A filter chosen on another day tab is sometimes lost
 
