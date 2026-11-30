@@ -35,3 +35,15 @@
 **Prevent by.** A bug bead for `e2e/support/google.ts` and its callers; CI fails on a flaky test.
 
 **Seen before.** `grep` of `docs/retrospectives/` for "fetch failed" and "calendar-change" found nothing.
+
+## A filter chosen on another day tab is sometimes lost
+
+**What happened.** CI shard 3 failed on `e2e/board-tabs.spec.ts:122` ("each empty tab says its own words"): after choosing Mina on the Senare tab, the board kept its unfiltered words. Locally it failed 2 of 60 repeats on this branch and 7 of 120 on `main`'s `src`.
+
+**Why.** Not established. It follows a day tab written to the URL with `history.replaceState` and then a `router.replace` for the filter, the same ground as the scroll-to-top above.
+
+**Cost.** One CI run and a comparison build of `main`.
+
+**Prevent by.** A bug bead: a person can meet this too, not only the test.
+
+**Seen before.** `docs/retrospectives/hf-19m.3.md`, the same test, then put down to a loaded machine.
