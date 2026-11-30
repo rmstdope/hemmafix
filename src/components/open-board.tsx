@@ -10,6 +10,7 @@ import type { InstanceView, Member, MoveReport } from "@/server/chores";
 import { BoardTabs } from "./board-tabs";
 import { ChoreItem } from "./chore-item";
 import { PostponeContext, type Postpone } from "./postpone";
+import { useKeptScroll } from "./use-kept-scroll";
 
 /** How long a tab's count stays lit after a chore moved there. */
 const LIT_MS = 2_000;
@@ -61,6 +62,7 @@ export function OpenBoard({
     split.nu.some((t) => t.dueDate !== null && t.dueDate < today),
   );
 
+  useKeptScroll(open);
   useEffect(() => () => clearTimeout(litTimer.current), []);
   useEffect(() => {
     if (!focus) return;

@@ -36,15 +36,17 @@ const mine = (title = "Simskola", from = "10:00", to = "11:00"): GoogleEvent => 
 
 /** Sundays or whatever weekday tomorrow is, with a guest. */
 function weekly() {
+  // An id of its own: the app keeps a series' rule for minutes, past the test that gave it.
+  const id = `serie${crypto.randomUUID().replaceAll("-", "")}`;
   const event: GoogleEvent = {
     ...mine(),
-    id: "serie_1",
-    recurringEventId: "serie",
+    id: `${id}_1`,
+    recurringEventId: id,
     attendees: [{ email: "lisa@exempel.se", displayName: "Lisa" }],
   };
   event.originalStartTime = event.start;
   const first = { dateTime: `${addDays(todayIso(), -13)}T10:00:00+01:00` };
-  const series = { id: "serie", recurrence: ["RRULE:FREQ=WEEKLY"], start: first, end: first, creator: event.creator };
+  const series = { id, recurrence: ["RRULE:FREQ=WEEKLY"], start: first, end: first, creator: event.creator };
   return { event, series };
 }
 
@@ -236,7 +238,7 @@ test("a repeating event asks which times, and tells that the guests get a mail",
   await expect(note(page, "Ändringen är sparad")).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Innebandy" })).toContainText("Varje dag");
   expect(google.writes).toMatchObject([
-    { method: "PATCH", id: "serie", body: { summary: "Innebandy", recurrence: ["RRULE:FREQ=DAILY"] } },
+    { method: "PATCH", id: series.id, body: { summary: "Innebandy", recurrence: ["RRULE:FREQ=DAILY"] } },
   ]);
 });
 

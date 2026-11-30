@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { PartBar, PartTitle } from "./part-bar";
 
 /**
  * A part's header: the heading with the home's name under it, and the page's controls on the right.
@@ -13,6 +14,8 @@ import { cn } from "@/lib/utils";
  * them. From 640 px the name stays in the heading's column, beside the controls.
  *
  * `lowered` sets the controls 2 px down, taking the 2 px from the gap to a dropped row.
+ *
+ * As the page scrolls it shrinks into the slim bar (PartBar), where the home's name is hidden.
  */
 export function PageHeader({
   title,
@@ -26,23 +29,25 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className="@container mb-3">
+    <PartBar className="mb-3" headerClassName="@container">
       <div className={cn("flex flex-wrap items-start justify-between gap-x-2 [--header-w:100cqw]", lowered ? "gap-y-0.5" : "gap-y-1")}>
         <div className="min-w-0 grow">
-          <h1 className="on-sky text-xl font-semibold">{title}</h1>
+          <PartTitle name={title} />
           {subtitle ? (
-            <>
+            <div data-bar-fold>
               <div className="@container sm:hidden">
                 <div className="h-[clamp(0px,calc((var(--header-w)-100cqw)*999),16px)]" />
               </div>
               <p className="on-sky-muted w-0 min-w-full text-sm text-muted-foreground">
                 <span className="block w-(--header-w) wrap-break-word sm:w-auto">{subtitle}</span>
               </p>
-            </>
+            </div>
           ) : null}
         </div>
-        <div className={cn("ml-auto flex items-center gap-1", lowered && "mt-0.5")}>{children}</div>
+        <div data-bar-controls className={cn("ml-auto flex items-center gap-1", lowered && "mt-0.5")}>
+          {children}
+        </div>
       </div>
-    </header>
+    </PartBar>
   );
 }

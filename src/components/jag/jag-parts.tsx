@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { JAG_PARTS, parseJagPart, type JagPart } from "@/lib/parts";
 import { cn } from "@/lib/utils";
 import { useHydrated } from "../lists/use-hydrated";
+import { UnderBar } from "../part-bar";
 
 const STORE_KEY = "hemmafix-jag-part";
 const EVENT = "hemmafix-jag-part";
@@ -44,25 +45,27 @@ export function JagParts({ framsteg, butik }: { framsteg: ReactNode; butik: Reac
 
   return (
     <div data-hydrated={hydrated}>
-      <div role="group" aria-label="Visa" className="mb-3 flex rounded-xl bg-muted p-[3px]">
-        {JAG_PARTS.map((p) => {
-          const on = p.key === current;
-          return (
-            <button
-              key={p.key}
-              type="button"
-              aria-pressed={on}
-              onClick={() => choose(p.key)}
-              className={cn(
-                "min-h-11 min-w-0 flex-1 rounded-lg px-2 text-sm whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                on ? "sky-lit bg-background font-semibold text-primary shadow-sm" : "text-muted-foreground",
-              )}
-            >
-              {p.label}
-            </button>
-          );
-        })}
-      </div>
+      <UnderBar shows={current}>
+        <div role="group" aria-label="Visa" className="flex rounded-xl bg-muted p-[3px]">
+          {JAG_PARTS.map((p) => {
+            const on = p.key === current;
+            return (
+              <button
+                key={p.key}
+                type="button"
+                aria-pressed={on}
+                onClick={() => choose(p.key)}
+                className={cn(
+                  "min-h-11 min-w-0 flex-1 rounded-lg px-2 text-sm whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                  on ? "sky-lit bg-background font-semibold text-primary shadow-sm" : "text-muted-foreground",
+                )}
+              >
+                {p.label}
+              </button>
+            );
+          })}
+        </div>
+      </UnderBar>
       {current === "butik" ? (
         butik
       ) : (

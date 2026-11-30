@@ -128,7 +128,7 @@ test("when the tick-off is refused the number drops back and the error shows", a
   expect((await seen(page)).numbers).not.toContain("10");
 });
 
-test("scrolled down on a phone, a copy of the pill slides in to catch the coins, then leaves", async ({ page, context }, info) => {
+test("scrolled down on a phone, the pill in the slim bar catches the coins", async ({ page, context }, info) => {
   test.skip(info.project.name !== "mobile", "the top strip of the desktop stays in view");
   await setUp(
     page,
@@ -136,12 +136,9 @@ test("scrolled down on a phone, a copy of the pill slides in to catch the coins,
     Array.from({ length: 14 }, (_, i) => `Syssla ${i + 1}`),
   );
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await expect(pill(page)).not.toBeInViewport();
+  await expect(pill(page)).toBeInViewport({ ratio: 1 });
   await tick(page, "Syssla 14");
-  const copy = page.locator("[data-coin-float]");
-  await expect(copy).toBeVisible();
-  await expect(copy).toHaveText("10", { timeout: 5_000 });
-  await expect(copy).toHaveCount(0, { timeout: 5_000 });
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await expect(pill(page)).toHaveText("10");
+  await expect(pill(page)).toHaveText("10", { timeout: 5_000 });
+  // No second pill slides in over the one in the bar.
+  await expect(page.locator("[data-coin-float]")).toHaveCount(0);
 });

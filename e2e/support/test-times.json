@@ -86,7 +86,7 @@
   "[mobile] › celebrations.spec.ts › ticking off the last task in Nu drops confetti for about two seconds and says so": 3.3,
   "[mobile] › celebrations.spec.ts › two badges at once are two cards, one after the other, and the coins of both arrive": 4.6,
   "[mobile] › celebrations.spec.ts › with a filter on, emptying the list is not clearing Nu: no confetti": 1.9,
-  "[mobile] › coin-shower.spec.ts › scrolled down on a phone, a copy of the pill slides in to catch the coins, then leaves": 2.7,
+  "[mobile] › coin-shower.spec.ts › scrolled down on a phone, the pill in the slim bar catches the coins": 2.7,
   "[mobile] › coin-shower.spec.ts › ticking a task off sends five coins, the number climbs coin by coin, with a clink each": 1.9,
   "[mobile] › coin-shower.spec.ts › undoing a tick-off is quiet: no coins, no sound, no announcement": 2.1,
   "[mobile] › coin-shower.spec.ts › when the tick-off is refused the number drops back and the error shows": 2.4,
