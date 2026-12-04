@@ -1,0 +1,202 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The states — adding and looking after a bonus chore · A bonus chore you can do again and again for coins</title>
+<style>
+  body{margin:0;padding:1px 8px;background:#f4f4f5}
+  .ux-page{max-width:980px;margin:14px auto 30px;background:#fff;border:1px solid #e4e4e7;border-radius:10px}
+  .ux-head,.ux-tabs,.ux-intro{font-family:system-ui,-apple-system,sans-serif;line-height:normal;text-align:left;color:#18181b}
+  .ux-head{padding:14px 16px 0}
+  .ux-work{font-size:12px;color:#71717a;text-transform:uppercase;letter-spacing:.04em}
+  .ux-heading{margin:2px 0 10px;font-size:19px}
+  .ux-tabrow{position:relative}
+  .ux-tabrow::before,.ux-tabrow::after{content:"";position:absolute;top:0;bottom:1px;width:44px;pointer-events:none;opacity:0}
+  .ux-tabrow::before{left:0;background:linear-gradient(to left,rgba(255,255,255,0),#fff)}
+  .ux-tabrow::after{right:0;background:linear-gradient(to right,rgba(255,255,255,0),#fff)}
+  .ux-tabrow.ux-more-left::before,.ux-tabrow.ux-more-right::after{opacity:1}
+  .ux-tabs{display:flex;gap:4px;border-bottom:1px solid #e4e4e7;padding:0 16px;overflow-x:auto}
+  .ux-tab{flex:none;border:0;border-radius:0;background:none;margin:0;font:inherit;font-size:14px;padding:8px 12px;color:#52525b;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+  .ux-tab[aria-selected="true"]{color:#18181b;border-bottom-color:#7c3aed;font-weight:600}
+  .ux-tag{display:inline-block;font-size:11px;border-radius:999px;padding:1px 7px;margin-left:6px;font-weight:600}
+  .ux-rec{background:#ede9fe;color:#5b21b6}
+  .ux-agreed{background:#dcfce7;color:#166534}
+  .ux-panel[hidden]{display:none!important}
+  .ux-intro{padding:12px 16px 4px}
+  .ux-name{margin:0;font-size:16px}
+  .ux-cost{margin:3px 0 0;font-size:13px;color:#52525b}
+  .ux-why{margin:3px 0 0;font-size:13px;color:#5b21b6}
+  .ux-draw{padding:12px 16px 16px}
+</style></head><body>
+
+<style>
+.jw{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start;font-family:system-ui,-apple-system,sans-serif;color:#18181b}
+.jw .cap{font-size:13px;color:#555;margin:6px 0 0;max-width:300px}
+.jw .phone{width:300px;height:600px;background:#fff;border:9px solid #222;border-radius:30px;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.jw .content{flex:1;padding:14px;position:relative;overflow:hidden}
+.jw .hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.jw .hdr .t{font-size:18px;font-weight:600}
+.jw .av{width:30px;height:30px;border-radius:50%;background:#a5b4fc;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff}
+.jw .coin{width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fde68a,#f59e0b 70%,#b45309);box-shadow:inset 0 0 0 1.5px #d97706;display:inline-block}
+.jw .tabs{display:flex;gap:3px;margin-bottom:10px;font-size:11px}.jw .tab{flex:1;text-align:center;border-radius:8px;padding:5px 0;background:#f4f4f5}.jw .tab.on{background:#18181b;color:#fff}
+.jw .row{border:1px solid #e4e4e7;border-radius:12px;padding:7px 9px;margin-bottom:7px;display:flex;gap:9px;align-items:center;font-size:13px}
+.jw .card{border:1px solid #e4e4e7;border-radius:12px;margin-bottom:7px;font-size:13px}
+.jw .card .row{border:0;margin:0}
+.jw .panel{border-top:1px solid #e4e4e7;padding:9px}
+.jw .tick{width:36px;height:36px;border-radius:50%;border:1.5px solid #d4d4d8;display:flex;align-items:center;justify-content:center;color:#a1a1aa;flex:none;font-size:15px}
+.jw .tick.lock{border-style:dashed;background:#fafafa;color:#71717a}
+.jw .body{flex:1;min-width:0}.jw .meta{font-size:11.5px;color:#71717a;margin-top:2px;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.jw .badge{display:inline-flex;align-items:center;gap:3px;border:1px solid #fcd34d;background:#fef3c7;border-radius:999px;padding:1px 6px;font-size:11.5px;font-weight:600;flex:none}
+.jw .more{color:#a1a1aa;font-size:13px;flex:none}
+.jw .cool{background:#fafafa}.jw .cool b{color:#71717a}.jw .cool .badge{opacity:.5}
+.jw .grp{font-size:12px;font-weight:600;color:#52525b;margin:12px 0 6px}
+.jw .nav{border-top:1px solid #e4e4e7;display:flex;justify-content:space-around;padding:7px 0 12px;font-size:11px;color:#71717a}.jw .nav .on{color:#18181b;font-weight:600}
+.jw .toast{position:absolute;left:12px;right:12px;bottom:12px;background:#18181b;color:#fff;border-radius:10px;padding:9px 11px;font-size:13px}
+.jw .sheet{position:absolute;inset:44px 0 0 0;background:#fff;border-top-left-radius:16px;border-top-right-radius:16px;box-shadow:0 -6px 24px rgba(0,0,0,.18);padding:12px 14px;font-size:13px}
+.jw .sheet h4{margin:0 0 8px;font-size:15px}
+.jw .lbl{color:#71717a;font-size:12px;margin:7px 0 3px}
+.jw .field{border:1px solid #d4d4d8;border-radius:8px;padding:6px 9px;font-size:13px}
+.jw .seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:3px;background:#f4f4f5;border-radius:8px;padding:3px;font-size:12px}
+.jw .seg2{grid-template-columns:1fr 1fr}
+.jw .seg span{text-align:center;padding:6px 0;border-radius:6px;color:#71717a}.jw .seg .on{background:#fff;color:#18181b;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.jw .seg .off{color:#d4d4d8}
+.jw .two{display:grid;grid-template-columns:56px 1fr;gap:6px;align-items:center}
+.jw .btn{margin-top:12px;background:#18181b;color:#fff;border-radius:8px;text-align:center;padding:8px;font-weight:600}
+.jw .btns{display:flex;gap:6px;margin-top:10px}.jw .btns .btn{flex:1;margin:0}.jw .ghost{padding:8px 10px;color:#18181b}
+.jw .acts{display:flex;justify-content:flex-end;gap:12px;margin-top:9px;font-size:12.5px}.jw .del{color:#dc2626}
+.jw .inl{display:flex;align-items:center;gap:8px;font-size:12px;color:#71717a}.jw .inl .field{flex:1;color:#18181b}
+.jw .fixed{border:1px dashed #d4d4d8;border-radius:8px;padding:6px 9px;color:#52525b;background:#fafafa}
+.jw .hint{font-size:11px;color:#a1a1aa;margin-top:3px}
+.jw .hl{outline:2px solid #1971c2;outline-offset:2px;border-radius:8px}
+</style>
+<style>.jw .dd{position:absolute;background:#fff;border:1px solid #d4d4d8;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.15);font-size:13px;z-index:2;min-width:120px}.jw .dd div{padding:7px 10px}.jw .dd .sel{background:#ede9fe;font-weight:600}.jw .rel{position:relative}</style>
+<div class="ux-page">
+<header class="ux-head">
+<div class="ux-work">A bonus chore you can do again and again for coins</div>
+<h1 class="ux-heading">The states — adding and looking after a bonus chore</h1>
+</header>
+<div class="ux-tabrow"><div class="ux-tabs" role="tablist">
+<button type="button" class="ux-tab" role="tab" data-ux-tab="1" id="ux-tab-1" aria-controls="ux-panel-1" aria-selected="true" tabindex="0">Adding</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="2" id="ux-tab-2" aria-controls="ux-panel-2" aria-selected="false" tabindex="-1">Added</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="3" id="ux-tab-3" aria-controls="ux-panel-3" aria-selected="false" tabindex="-1">Opened by an adult</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="4" id="ux-tab-4" aria-controls="ux-panel-4" aria-selected="false" tabindex="-1">For one person</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="5" id="ux-tab-5" aria-controls="ux-panel-5" aria-selected="false" tabindex="-1">Adding a routine</button>
+</div></div>
+<section class="ux-panel" role="tabpanel" id="ux-panel-1" aria-labelledby="ux-tab-1">
+<div class="ux-intro">
+<h2 class="ux-name">Adding</h2>
+<p class="ux-cost">An adult presses + in Sysslor and chooses “Bonus”.</p>
+</div>
+<div class="ux-draw">
+<div class="jw"><div><div class="phone"><div class="content"><div class="hdr"><span class="t">Hemmafix</span><span class="av">M</span></div><div class="tabs"><span class="tab on">Nu 3</span><span class="tab">Imorgon 2</span><span class="tab">Ons 9</span><span class="tab">Senare 3</span></div><div class="sheet"><h4>Ny uppgift</h4>
+<div class="seg seg2"><span class="on">En uppgift</span><span>En rutin</span></div>
+<div class="lbl">Välj en vanlig uppgift</div><div class="field">Egen uppgift ⌄</div>
+<div class="lbl">Vad ska göras?</div><div class="field">Plocka ur diskmaskinen</div>
+<div class="lbl">Rum</div><div class="field">Kök ⌄</div>
+<div class="lbl">Hur ofta?</div><div class="seg"><span>Återkommande</span><span>En gång</span><span class="on">Bonus</span></div>
+<div class="lbl">Kan göras igen efter</div><div class="two rel"><div class="field">1</div><div class="field">timme ⌄</div></div>
+<div class="lbl">Vem</div><div class="field rel">Alla ⌄</div>
+<div class="lbl">Mynt</div><div class="field">− 10 +</div>
+<div class="btn">Lägg till</div></div></div><div class="nav"><span>Hemmet</span><span class="on">Sysslor</span><span>Jag</span></div></div><p class="cap">“Ny uppgift” with “Bonus” chosen under “Hur ofta?”. “Kan göras igen efter” takes the place of “Var …”, and there is no date field. “Vem” stands alone, full width, and starts on “Alla”. Name, room and coins as for any chore; picking a “vanlig uppgift” fills in its name and room and keeps “Bonus”.</p></div><div><div class="phone"><div class="content"><div class="hdr"><span class="t">Hemmafix</span><span class="av">M</span></div><div class="tabs"><span class="tab on">Nu 3</span><span class="tab">Imorgon 2</span><span class="tab">Ons 9</span><span class="tab">Senare 3</span></div><div class="sheet"><h4>Ny uppgift</h4>
+<div class="seg seg2"><span class="on">En uppgift</span><span>En rutin</span></div>
+<div class="lbl">Välj en vanlig uppgift</div><div class="field">Egen uppgift ⌄</div>
+<div class="lbl">Vad ska göras?</div><div class="field">Plocka ur diskmaskinen</div>
+<div class="lbl">Rum</div><div class="field">Kök ⌄</div>
+<div class="lbl">Hur ofta?</div><div class="seg"><span>Återkommande</span><span>En gång</span><span class="on">Bonus</span></div>
+<div class="lbl">Kan göras igen efter</div><div class="two rel"><div class="field">1</div><div class="field">timme ⌄</div><div class="dd" style="left:62px;top:30px"><div class="sel">timme</div><div>minut</div><div>dag</div></div></div>
+<div class="lbl">Vem</div><div class="field rel">Alla ⌄</div>
+<div class="lbl">Mynt</div><div class="field">− 10 +</div>
+<div class="btn">Lägg till</div></div></div><div class="nav"><span>Hemmet</span><span class="on">Sysslor</span><span>Jag</span></div></div><p class="cap">The unit: minuter, timmar or dagar; with 1 it reads “1 minut”, “1 timme”, “1 dag”. It starts on 1 timme. A whole number from 1 to 365, as for “Var …” today.</p></div><div><div class="phone"><div class="content"><div class="hdr"><span class="t">Hemmafix</span><span class="av">M</span></div><div class="tabs"><span class="tab on">Nu 3</span><span class="tab">Imorgon 2</span><span class="tab">Ons 9</span><span class="tab">Senare 3</span></div><div class="sheet"><h4>Ny uppgift</h4>
+<div class="seg seg2"><span class="on">En uppgift</span><span>En rutin</span></div>
+<div class="lbl">Välj en vanlig uppgift</div><div class="field">Egen uppgift ⌄</div>
+<div class="lbl">Vad ska göras?</div><div class="field">Plocka ur diskmaskinen</div>
+<div class="lbl">Rum</div><div class="field">Kök ⌄</div>
+<div class="lbl">Hur ofta?</div><div class="seg"><span>Återkommande</span><span>En gång</span><span class="on">Bonus</span></div>
+<div class="lbl">Kan göras igen efter</div><div class="two rel"><div class="field">1</div><div class="field">timme ⌄</div></div>
+<div class="lbl">Vem</div><div class="field rel">Alla ⌄<div class="dd" style="left:0;top:30px;right:0"><div class="sel">Alla</div><div>Maria (jag)</div><div>Erik</div><div>Sara</div></div></div>
+<div class="lbl">Mynt</div><div class="field">− 10 +</div>
+<div class="btn">Lägg till</div></div></div><div class="nav"><span>Hemmet</span><span class="on">Sysslor</span><span>Jag</span></div></div><p class="cap">“Vem”: “Alla” first, then each family member, the adult themself marked “(jag)” as today. Never “Ingen”.</p></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-2" aria-labelledby="ux-tab-2" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Added</h2>
+</div>
+<div class="ux-draw">
+<div class="jw"><div><div class="phone"><div class="content"><div class="hdr"><span class="t">Hemmafix</span><span class="av">M</span></div><div class="tabs"><span class="tab on">Nu 3</span><span class="tab">Imorgon 2</span><span class="tab">Ons 9</span><span class="tab">Senare 3</span></div><div class="row"><span class="tick">✓</span><div class="body"><b style="font-weight:500">Dammsuga</b><div class="meta"><span>Vardagsrum · Idag</span><span class="badge"><span class="coin"></span>20</span></div></div><span class="more">⌄</span></div><div class="grp">Bonusuppgifter</div><div class="row"><span class="tick">✓</span><div class="body"><b style="font-weight:500">Plocka ur diskmaskinen</b><div class="meta"><span>Kök · Alla</span><span class="badge"><span class="coin"></span>10</span></div></div><span class="more">⌄</span></div><div class="toast">Uppgiften är tillagd</div></div><div class="nav"><span>Hemmet</span><span class="on">Sysslor</span><span>Jag</span></div></div><p class="cap">After “Lägg till”: the usual “Uppgiften är tillagd”, and the chore is in Nu at once, in the “Bonusuppgifter” group at the bottom. No date, never red, never on another tab.</p></div><div><div class="phone"><div class="content"><div class="hdr"><span class="t">Hemmafix</span><span class="av">M</span></div><div class="tabs"><span class="tab on">Nu 3</span><span class="tab">Imorgon 2</span><span class="tab">Ons 9</span><span class="tab">Senare 3</span></div><div class="row"><span class="tick">✓</span><div class="body"><b style="font-weight:500">Dammsuga</b><div class="meta"><span>Vardagsrum · Idag</span><span class="badge"><span class="coin"></span>20</span></div></div><span class="more">⌄</span></div><div class="row"><span class="tick">✓</span><div class="body"><b style="font-weight:500">Vattna blommorna</b><div class="meta"><span>Hall · Idag · Erik</span><span class="badge"><span class="coin"></span>10</span></div></div><span class="more">⌄</span></div></div><div class="nav"><span>Hemmet</span><span class="on">Sysslor</span><span>Jag</span></div></div><p class="cap">No bonus chores in the home (or the last one was removed): no “Bonusuppgifter” heading at all.</p></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-3" aria-labelledby="ux-tab-3" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Opened by an adult</h2>
+</div>
+<div class="ux-draw">
+<div class="jw"><div><div class="phone"><div class="content"><div class="hdr"><span class="t">Hemmafix</span><span class="av">M</span></div><div class="tabs"><span class="tab on">Nu 3</span><span class="tab">Imorgon 2</span><span class="tab">Ons 9</span><span class="tab">Senare 3</span></div><div class="row"><span class="tick">✓</span><div class="body"><b style="font-weight:500">Dammsuga</b><div class="meta"><span>Vardagsrum · Idag</span><span class="badge"><span class="coin"></span>20</span></div></div><span class="more">⌄</span></div><div class="grp">Bonusuppgifter</div><div class="card"><div class="row"><span class="tick">✓</span><div class="body"><b style="font-weight:500">Plocka ur diskmaskinen</b><div class="meta"><span>Kök · Alla</span><span class="badge"><span class="coin"></span>10</span></div></div><span class="more">⌃</span></div>
+<div class="panel"><div class="inl"><span>Vem gör den?</span><div class="field">Alla ⌄</div></div><div class="acts"><span>✎ Ändra</span><span class="del">🗑 Ta bort uppgiften</span></div></div></div></div><div class="nav"><span>Hemmet</span><span class="on">Sysslor</span><span>Jag</span></div></div><p class="cap">An adult opens it with ⌄, as any chore. No “Skjut upp” (there is no date) and no “Den här gången / Alla gånger”: just “Vem gör den?” with “Alla” or a person, “Ändra” and “Ta bort uppgiften”, which removes it at once with the usual message ”Plocka ur diskmaskinen” togs bort.</p></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-4" aria-labelledby="ux-tab-4" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">For one person</h2>
+</div>
+<div class="ux-draw">
+<div class="jw"><div><div class="phone"><div class="content"><div class="hdr"><span class="t">Hemmafix</span><span class="av">M</span></div><div class="tabs"><span class="tab on">Nu 3</span><span class="tab">Imorgon 2</span><span class="tab">Ons 9</span><span class="tab">Senare 3</span></div><div class="row"><span class="tick">✓</span><div class="body"><b style="font-weight:500">Dammsuga</b><div class="meta"><span>Vardagsrum · Idag</span><span class="badge"><span class="coin"></span>20</span></div></div><span class="more">⌄</span></div><div class="grp">Bonusuppgifter</div><div class="row"><span class="tick">✓</span><div class="body"><b style="font-weight:500">Bära ut soporna</b><div class="meta"><span>Hall · Alla</span><span class="badge"><span class="coin"></span>5</span></div></div><span class="more">⌄</span></div><div class="row cool"><span class="tick lock">🔒</span><div class="body"><b style="font-weight:500">Plocka ur diskmaskinen</b><div class="meta"><span>Kök · Bara för Erik</span><span class="badge"><span class="coin"></span>10</span></div></div><span class="more">⌄</span></div><div class="toast">Bara Erik kan göra ”Plocka ur diskmaskinen”</div></div><div class="nav"><span>Hemmet</span><span class="on">Sysslor</span><span>Jag</span></div></div><p class="cap">Given to Erik: the adult sees the lock and “Kök · Bara för Erik” (as the family agreed), still with ⌄ to change it. The message: Bara Erik kan göra ”…”; back to “Alla” it says Alla kan göra ”…”.</p></div><div><div class="phone"><div class="content"><div class="hdr"><span class="t">Hemmafix</span><span class="av">E</span></div><div class="tabs"><span class="tab on">Nu 3</span><span class="tab">Imorgon 2</span><span class="tab">Ons 9</span><span class="tab">Senare 3</span></div><div class="row"><span class="tick">✓</span><div class="body"><b style="font-weight:500">Dammsuga</b><div class="meta"><span>Vardagsrum · Idag</span><span class="badge"><span class="coin"></span>20</span></div></div><span class="more">⌄</span></div><div class="grp">Bonusuppgifter</div><div class="row"><span class="tick">✓</span><div class="body"><b style="font-weight:500">Plocka ur diskmaskinen</b><div class="meta"><span>Kök · Erik</span><span class="badge"><span class="coin"></span>10</span></div></div></div><div class="row"><span class="tick">✓</span><div class="body"><b style="font-weight:500">Bära ut soporna</b><div class="meta"><span>Hall · Alla</span><span class="badge"><span class="coin"></span>5</span></div></div></div></div><div class="nav"><span>Hemmet</span><span class="on">Sysslor</span><span>Jag</span></div></div><p class="cap">Erik sees it as his, “Kök · Erik”, with a normal tick. Sara does not see it at all. Children have no ⌄.</p></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-5" aria-labelledby="ux-tab-5" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Adding a routine</h2>
+</div>
+<div class="ux-draw">
+<div class="jw"><div><div class="phone"><div class="content"><div class="hdr"><span class="t">Hemmafix</span><span class="av">M</span></div><div class="tabs"><span class="tab on">Nu 3</span><span class="tab">Imorgon 2</span><span class="tab">Ons 9</span><span class="tab">Senare 3</span></div><div class="sheet"><h4>Ny uppgift</h4><div class="seg seg2"><span>En uppgift</span><span class="on">En rutin</span></div><div class="lbl">Rutin</div><div class="field">Morgonrutin ⌄</div><div class="lbl">Rum</div><div class="field">Kök ⌄</div><div class="lbl">Hur ofta?</div><div class="seg seg2"><span class="on">Återkommande</span><span>En gång</span></div><div class="inl" style="margin-top:6px"><span>Var</span><div class="field" style="flex:0 0 40px">1</div><div class="field">dag ⌄</div></div></div></div><div class="nav"><span>Hemmet</span><span class="on">Sysslor</span><span>Jag</span></div></div><p class="cap">Adding a routine: “Bonus” is not offered, since a bonus chore can't be part of a routine.</p></div></div>
+</div>
+</section>
+</div>
+<script>
+// Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+(function(){
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'));
+  if (!tabs.length) return;
+  var row = tabs[0].parentNode, wrap = row.parentNode;
+  function selected(){ return tabs.findIndex(function(t){ return t.getAttribute('aria-selected') === 'true'; }); }
+  // A faded edge on whichever side has tabs out of view.
+  function fade(){
+    wrap.classList.toggle('ux-more-left', row.scrollLeft > 1);
+    wrap.classList.toggle('ux-more-right', row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+  }
+  // Scrolls the row alone: scrollIntoView would move the page too.
+  function reveal(tab){
+    var t = tab.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16;
+    else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16;
+    fade();
+  }
+  function select(i){
+    tabs.forEach(function(t, n){
+      t.setAttribute('aria-selected', n === i ? 'true' : 'false');
+      t.tabIndex = n === i ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i;
+    });
+    reveal(tabs[i]);
+  }
+  tabs.forEach(function(t, i){ t.addEventListener('click', function(){ select(i); }); });
+  document.addEventListener('keydown', function(e){
+    var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+    if (e.target.closest && e.target.closest('.ux-draw')) return;
+    e.preventDefault();
+    var focused = tabs.indexOf(document.activeElement) >= 0;
+    var i = (selected() + step + tabs.length) % tabs.length;
+    select(i);
+    if (focused) tabs[i].focus({preventScroll: true});
+  });
+  row.addEventListener('scroll', fade);
+  window.addEventListener('resize', fade);
+  window.addEventListener('load', function(){ reveal(tabs[selected()]); });
+  reveal(tabs[selected()]);
+})();
+</script></body></html>
