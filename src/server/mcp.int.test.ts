@@ -121,6 +121,20 @@ describe("the task tools", () => {
     "angra_avbockning",
   ];
 
+  it("answers a change of a bonus chore the same way whatever Claude leaves out", async () => {
+    const roomId = await seedKitchen();
+    const [c] = await db
+      .insert(chore)
+      .values({ householdId: homeId, roomId, title: "Diska", cooldownUnit: "hour", cooldownInterval: 1 })
+      .returning({ id: chore.id });
+    const [i] = await db.insert(choreInstance).values({ householdId: homeId, choreId: c!.id }).returning({ id: choreInstance.id });
+    for (const extra of [{}, { kind: "once" }, { kind: "recurring" }]) {
+      const res = await taskCall("anna", "andra_syssla", { instanceId: i!.id, title: "Torka", roomId, ...extra });
+      expect(res.isError).toBe(true);
+      expect(said(res)).toBe("En bonusuppgift kan bara ändras i appen.");
+    }
+  });
+
   it("asks the client to confirm exactly what removes or overwrites", async () => {
     const res = await rpc("anna", "tools/list");
     const tools = res.result.tools as { name: string; annotations?: { destructiveHint?: boolean; readOnlyHint?: boolean } }[];

@@ -9,13 +9,16 @@ import { Input } from "@/components/ui/input";
 import { submitKeepingValues } from "@/components/submit-keeping-values";
 import { DEFAULT_COINS } from "@/lib/coins";
 import { CHORE_TEMPLATES, findTemplate } from "@/lib/chore-templates";
+import type { CooldownUnit } from "@/lib/cooldown";
 import type { RecurrenceUnit } from "@/lib/recurrence";
 import { addRoutineButtonLabel, routineAddedNotice } from "@/lib/routine-texts";
 import { cn } from "@/lib/utils";
 import { CoinBadge } from "./coin-badge";
 import { CoinStepper } from "./coin-stepper";
 import { fieldClass } from "./field-class";
+import { KindSwitch, type TaskKind } from "./kind-switch";
 import { RoomField } from "./room-field";
+import { WaitField } from "./wait-field";
 
 type Option = { id: string; name: string };
 type Room = Option & { floorId: string };
@@ -33,9 +36,11 @@ type Draft = {
   templateKey: string;
   title: string;
   roomId: string;
-  kind: "recurring" | "once";
+  kind: TaskKind;
   interval: string;
   unit: RecurrenceUnit;
+  waitInterval: string;
+  waitUnit: CooldownUnit;
   date: string;
   assigneeId: string;
   coins: number;
@@ -50,6 +55,8 @@ const empty = (): Draft => ({
   kind: "once",
   interval: "1",
   unit: "week",
+  waitInterval: "1",
+  waitUnit: "hour",
   date: "",
   assigneeId: "",
   coins: DEFAULT_COINS,
@@ -102,7 +109,8 @@ export function AddChoreForm({
       coins: DEFAULT_COINS,
       title: template.title,
       roomId: room?.id ?? draft.roomId,
-      kind: template.recurrence ? "recurring" : "once",
+      // A bonus chore stays one: the template gives it its name and room.
+      kind: draft.kind === "bonus" ? "bonus" : template.recurrence ? "recurring" : "once",
       // As when the person presses "Återkommande": the first time is today.
       date: template.recurrence ? today : "",
       interval: String(template.recurrence?.interval ?? draft.interval),
@@ -132,7 +140,10 @@ export function AddChoreForm({
   // A routine that vanished while the form was open stays pressable, so the server answers it.
   const canSubmit = isRoutine ? Boolean(draft.routineId) && (!chosen || taskCount > 0) : true;
   const plural = draft.interval !== "1";
-  const recurring = draft.kind === "recurring";
+  // A routine's tasks are never bonus chores; the choice comes back with "En uppgift".
+  const kind: TaskKind = isRoutine && draft.kind === "bonus" ? "once" : draft.kind;
+  const recurring = kind === "recurring";
+  const bonus = kind === "bonus";
 
   return (
     <form
@@ -258,32 +269,11 @@ export function AddChoreForm({
 
           <fieldset className="space-y-2 text-sm">
             <legend className="mb-1 text-muted-foreground">Hur ofta?</legend>
-            <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
-              {(
-                [
-                  ["recurring", "Återkommande"],
-                  ["once", "En gång"],
-                ] as const
-              ).map(([value, label]) => (
-                <label
-                  key={value}
-                  className={cn(
-                    "flex h-9 cursor-pointer items-center justify-center rounded-md has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-                    draft.kind === value ? "bg-background font-medium shadow-sm" : "text-muted-foreground",
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="kind"
-                    value={value}
-                    checked={draft.kind === value}
-                    onChange={() => set({ kind: value, date: value === "recurring" ? today : "" })}
-                    className="sr-only"
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
+            <KindSwitch
+              kinds={isRoutine ? ["recurring", "once"] : ["recurring", "once", "bonus"]}
+              value={kind}
+              onChange={(next) => set({ kind: next, date: next === "recurring" ? today : "" })}
+            />
 
             {recurring ? (
               <div className="grid grid-cols-[auto_5rem_1fr] items-center gap-2">
@@ -315,21 +305,31 @@ export function AddChoreForm({
                 </select>
               </div>
             ) : null}
+            {bonus && (
+              <WaitField
+                interval={draft.waitInterval}
+                unit={draft.waitUnit}
+                onInterval={(waitInterval) => set({ waitInterval })}
+                onUnit={(waitUnit) => set({ waitUnit })}
+              />
+            )}
           </fieldset>
 
-          <div className="grid grid-cols-2 gap-2">
-            <label className="space-y-1 text-sm">
-              <span className="text-muted-foreground">{recurring ? "Första gången" : "Klart senast"}</span>
-              <input
-                type="date"
-                name={recurring ? "startDate" : "dueDate"}
-                aria-label={recurring ? "Första gången" : "Klart senast"}
-                value={draft.date}
-                onChange={(e) => set({ date: e.target.value })}
-                className={fieldClass}
-              />
-            </label>
-            <label className="space-y-1 text-sm">
+          <div className={cn("grid gap-2", !bonus && "grid-cols-2")}>
+            {!bonus && (
+              <label className="space-y-1 text-sm">
+                <span className="text-muted-foreground">{recurring ? "Första gången" : "Klart senast"}</span>
+                <input
+                  type="date"
+                  name={recurring ? "startDate" : "dueDate"}
+                  aria-label={recurring ? "Första gången" : "Klart senast"}
+                  value={draft.date}
+                  onChange={(e) => set({ date: e.target.value })}
+                  className={fieldClass}
+                />
+              </label>
+            )}
+            <label className="block space-y-1 text-sm">
               <span className="text-muted-foreground">{recurring ? "Vem (alla gånger)" : "Vem"}</span>
               <select
                 name="assigneeId"
@@ -338,7 +338,7 @@ export function AddChoreForm({
                 onChange={(e) => set({ assigneeId: e.target.value })}
                 className={fieldClass}
               >
-                <option value="">Ingen</option>
+                <option value="">{bonus ? "Alla" : "Ingen"}</option>
                 {members.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.id === currentUserId ? `${m.name} (jag)` : m.name}

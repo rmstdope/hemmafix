@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTr
 import { toast } from "sonner";
 import { postponeInstance, undoPostpone, type ActionState } from "@/app/actions";
 import { boardTabs, splitByTab, tabOf, type TabKey } from "@/lib/board-tabs";
+import { splitBonus } from "@/lib/cooldown";
 import { focusAfterMove, moveTask, movedText, restoredText } from "@/lib/postpone";
 import { SAVE_FAILED } from "@/lib/routine-texts";
 import type { InstanceView, Member, MoveReport } from "@/server/chores";
@@ -55,7 +56,9 @@ export function OpenBoard({
   const [focus, setFocus] = useState<Focus | null>(null);
   const litTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const split = useMemo(() => splitByTab(tasks, today), [tasks, today]);
+  // Bonus chores have no date: they are on no tab and in no count, but in a group of their own in Nu.
+  const { tasks: dated, bonus } = useMemo(() => splitBonus(tasks, rows.currentUserId), [tasks, rows.currentUserId]);
+  const split = useMemo(() => splitByTab(dated, today), [dated, today]);
   const tabs = boardTabs(
     today,
     { nu: split.nu.length, d1: split.d1.length, d2: split.d2.length, d3: split.d3.length, senare: split.senare.length },
@@ -96,7 +99,7 @@ export function OpenBoard({
       // The row is on the tab the adult is looking at, and they stay there.
       const from = tabOf(task.dueDate, today);
       const to = tabOf(day, today);
-      const ids = tasks.filter((t) => tabOf(t.dueDate, today) === from).map((t) => t.id);
+      const ids = dated.filter((t) => tabOf(t.dueDate, today) === from).map((t) => t.id);
       const next = focusAfterMove(ids, id, from === to);
       setFocus({ selector: next ? `[data-more="${next}"]` : `#tab-${from}` });
       clearTimeout(litTimer.current);
@@ -121,7 +124,7 @@ export function OpenBoard({
         });
       });
     },
-    [tasks, today, send],
+    [tasks, dated, today, send],
   );
 
   const emptyText = (key: TabKey) =>
@@ -158,7 +161,18 @@ export function OpenBoard({
           nu: (
             <>
               {nuTop}
-              {list("nu", split.nu, (d) => d !== null && d < today)}
+              {/* With a filter on, bonus chores that match are tasks here: no "nothing here" above them. */}
+              {filtered && split.nu.length === 0 && bonus.length > 0 ? null : list("nu", split.nu, (d) => d !== null && d < today)}
+              {bonus.length > 0 && (
+                <section className="mt-6">
+                  <h2 className="on-sky-muted mb-2 text-sm font-semibold text-muted-foreground">Bonusuppgifter</h2>
+                  <ul className="space-y-2" aria-label="Bonusuppgifter">
+                    {bonus.map((t) => (
+                      <ChoreItem key={t.id} instance={t} today={today} canUndo={false} showDue={false} {...rows} />
+                    ))}
+                  </ul>
+                </section>
+              )}
               {nuBottom}
             </>
           ),

@@ -1,4 +1,5 @@
 import { formatCoins } from "./coins";
+import { formatCooldown, type Cooldown } from "./cooldown";
 import type { UndoDebt } from "./debt";
 import { routineAddedNotice } from "./routine-texts";
 import { formatDay, formatDue, formatTime, todayIso } from "./dates";
@@ -75,7 +76,7 @@ export function formatOpenTasks(tasks: OpenTask[], today: string, showFloors = f
 const NONE = "(inga)";
 
 export type LookupInput = {
-  open: (OpenTask & { id: string; choreId: string; recurrence: Recurrence | null; coins: number })[];
+  open: (OpenTask & { id: string; choreId: string; recurrence: Recurrence | null; cooldown?: Cooldown | null; coins: number })[];
   rooms: { id: string; name: string; floorName: string | null }[];
   members: { id: string; name: string; role: "adult" | "child" }[];
   recentlyDone: { id: string; title: string; doneByName: string | null; isLatestTick: boolean }[];
@@ -90,7 +91,9 @@ export function formatTaskLookup(input: LookupInput, today: string): string {
       input.open.map((t) => {
         // The room with its floor and the schedule read as in the app; the ISO date is what
         // andra_syssla needs handed back unchanged.
-        const line = formatOpenTasks([t], today, true) + (t.recurrence ? `, ${formatRecurrence(t.recurrence)}` : "") + `, ${t.coins} mynt`;
+        const often = t.recurrence ? `, ${formatRecurrence(t.recurrence)}` : "";
+        const wait = t.cooldown ? `, Bonus, kan göras igen efter ${formatCooldown(t.cooldown)}` : "";
+        const line = formatOpenTasks([t], today, true) + often + wait + `, ${t.coins} mynt`;
         return `${line} (uppgift ${t.choreId}, tillfälle ${t.id}${t.dueDate ? `, nästa datum ${t.dueDate}` : ""})`;
       }),
     ),

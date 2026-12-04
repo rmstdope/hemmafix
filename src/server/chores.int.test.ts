@@ -1477,3 +1477,75 @@ describe("streaks", () => {
     }
   });
 });
+
+describe("bonus chores", () => {
+  const bonus = (title: string, extra: Record<string, string> = {}) => ({
+    title,
+    roomId: f.kitchen.id,
+    kind: "bonus",
+    waitInterval: "1",
+    waitUnit: "hour",
+    ...extra,
+  });
+  const only = async () => (await open())[0]!;
+
+  it("is added with its wait, undated, and only by adults", async () => {
+    await expect(createChore(f.child, bonus("Diska"))).rejects.toThrow(ForbiddenError);
+    await createChore(f.adult, bonus("Diska"));
+    expect(await only()).toMatchObject({
+      cooldown: { unit: "hour", interval: 1 },
+      recurrence: null,
+      dueDate: null,
+      assigneeId: null,
+    });
+  });
+
+  it("is edited as a bonus chore and never turned into another kind, or back", async () => {
+    await createChore(f.adult, bonus("Diska"));
+    const row = await only();
+    await editChore(f.adult, row.id, bonus("Torka", { waitInterval: "2", waitUnit: "day", dueDate: "2030-01-01" }));
+    expect(await only()).toMatchObject({ title: "Torka", cooldown: { unit: "day", interval: 2 }, dueDate: null });
+    await expect(editChore(f.adult, row.id, once("Torka"))).rejects.toThrow("En bonusuppgift kan bara ändras i appen.");
+    await expect(editChore(f.adult, row.id, weekly("Torka"))).rejects.toThrow(UserError);
+
+    await createChore(f.adult, once("Städa"));
+    const ordinary = (await openOf("Städa"))[0]!;
+    await expect(editChore(f.adult, ordinary.id, bonus("Städa"))).rejects.toThrow(UserError);
+  });
+
+  it("is assigned for the chore itself", async () => {
+    await createChore(f.adult, bonus("Diska"));
+    const row = await only();
+    await expect(assignInstance(f.adult, row.id, f.child.userId)).rejects.toThrow("En bonusuppgift tilldelas för alla gånger.");
+    await assignChore(f.adult, row.choreId, f.child.userId);
+    expect(await only()).toMatchObject({ assigneeId: f.child.userId, seriesAssigneeId: f.child.userId });
+  });
+
+  it("for someone else is seen by adults and not by other children", async () => {
+    await createChore(f.adult, bonus("För alla"));
+    await createChore(f.adult, bonus("För barnet", { assigneeId: f.child.userId }));
+    await createChore(f.adult, bonus("För vuxen", { assigneeId: f.adult.userId }));
+    await createChore(f.adult, once("Vanlig", { assigneeId: f.adult.userId }));
+    const titles = async (actor: typeof f.adult) => (await listOpenInstances(actor, {})).map((i) => i.title).sort();
+    expect(await titles(f.adult)).toEqual(["För alla", "För barnet", "För vuxen", "Vanlig"]);
+    expect(await titles(f.child)).toEqual(["För alla", "För barnet", "Vanlig"]);
+  });
+
+  it("cannot be ticked off yet, and one for someone else says so", async () => {
+    await createChore(f.adult, bonus("Diska"));
+    const row = await only();
+    for (const actor of [f.adult, f.child]) {
+      await expect(completeInstance(actor, row.id)).rejects.toThrow("Bonusuppgifter kan inte bockas av ännu.");
+    }
+    await assignChore(f.adult, row.choreId, f.child.userId);
+    await expect(completeInstance(f.adult, row.id)).rejects.toThrow(/^Diska är bara för \S+\.$/);
+    expect(await only()).toMatchObject({ id: row.id, completedAt: null });
+    expect(await getCoinTotal(f.child)).toBe(0);
+  });
+
+  it("is removed like any task", async () => {
+    await createChore(f.adult, bonus("Diska"));
+    await deleteChore(f.adult, (await only()).choreId);
+    expect(await open()).toEqual([]);
+  });
+});

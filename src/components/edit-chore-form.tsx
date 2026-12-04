@@ -7,11 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { submitKeepingValues } from "@/components/submit-keeping-values";
 import { DEFAULT_COINS } from "@/lib/coins";
+import type { Cooldown } from "@/lib/cooldown";
 import type { Recurrence, RecurrenceUnit } from "@/lib/recurrence";
-import { cn } from "@/lib/utils";
 import { CoinStepper } from "./coin-stepper";
 import { fieldClass } from "./field-class";
+import { KindSwitch, type TaskKind } from "./kind-switch";
 import { RoomField } from "./room-field";
+import { WaitField } from "./wait-field";
 
 type Option = { id: string; name: string };
 type Room = Option & { floorId: string };
@@ -35,6 +37,7 @@ export function EditChoreForm({
     title: string;
     roomId: string | null;
     recurrence: Recurrence | null;
+    cooldown: Cooldown | null;
     dueDate: string | null;
     coins: number | null;
   };
@@ -42,7 +45,11 @@ export function EditChoreForm({
   rooms: Room[];
   onDone: () => void;
 }) {
-  const [kind, setKind] = useState<"recurring" | "once">(task.recurrence ? "recurring" : "once");
+  // A bonus chore stays one, and no other task becomes one.
+  const bonus = task.cooldown !== null;
+  const [kind, setKind] = useState<TaskKind>(bonus ? "bonus" : task.recurrence ? "recurring" : "once");
+  const [waitInterval, setWaitInterval] = useState(String(task.cooldown?.interval ?? 1));
+  const [waitUnit, setWaitUnit] = useState(task.cooldown?.unit ?? "hour");
   const [interval, setInterval] = useState(String(task.recurrence?.interval ?? 1));
   const [roomId, setRoomId] = useState(task.roomId ?? "");
   const [coins, setCoins] = useState(task.coins ?? DEFAULT_COINS);
@@ -77,32 +84,13 @@ export function EditChoreForm({
 
       <fieldset className="space-y-2 text-sm">
         <legend className="mb-1 text-muted-foreground">Hur ofta?</legend>
-        <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
-          {(
-            [
-              ["recurring", "Återkommande"],
-              ["once", "En gång"],
-            ] as const
-          ).map(([value, label]) => (
-            <label
-              key={value}
-              className={cn(
-                "flex h-9 cursor-pointer items-center justify-center rounded-md has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-                kind === value ? "bg-background font-medium shadow-sm" : "text-muted-foreground",
-              )}
-            >
-              <input
-                type="radio"
-                name="kind"
-                value={value}
-                checked={kind === value}
-                onChange={() => setKind(value)}
-                className="sr-only"
-              />
-              {label}
-            </label>
-          ))}
-        </div>
+        <KindSwitch
+          kinds={["recurring", "once", "bonus"]}
+          value={kind}
+          disabled={bonus ? ["recurring", "once"] : ["bonus"]}
+          onChange={setKind}
+        />
+        {bonus && <WaitField interval={waitInterval} unit={waitUnit} onInterval={setWaitInterval} onUnit={setWaitUnit} />}
         {recurring && (
           <div className="grid grid-cols-[auto_5rem_1fr] items-center gap-2">
             <span>Var</span>
@@ -129,16 +117,18 @@ export function EditChoreForm({
         )}
       </fieldset>
 
-      <label className="block space-y-1 text-sm">
-        <span className="text-muted-foreground">{recurring ? "Nästa gång" : "Klart senast"}</span>
-        <input
-          type="date"
-          name="dueDate"
-          aria-label={recurring ? "Nästa gång" : "Klart senast"}
-          defaultValue={task.dueDate ?? ""}
-          className={fieldClass}
-        />
-      </label>
+      {!bonus && (
+        <label className="block space-y-1 text-sm">
+          <span className="text-muted-foreground">{recurring ? "Nästa gång" : "Klart senast"}</span>
+          <input
+            type="date"
+            name="dueDate"
+            aria-label={recurring ? "Nästa gång" : "Klart senast"}
+            defaultValue={task.dueDate ?? ""}
+            className={fieldClass}
+          />
+        </label>
+      )}
 
       <CoinStepper name="coins" value={coins} onChange={setCoins} />
 

@@ -25,6 +25,7 @@ const RULES: Record<Action, "V" | "V+B"> = {
   "task:complete": "V+B",
   "task:uncomplete-others": "V",
   "task:tick-early": "V",
+  "task:see-others-bonus": "V",
   "task:view": "V+B",
   "history:view-own": "V+B",
   "history:view-anyone": "V",

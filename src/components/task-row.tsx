@@ -9,6 +9,7 @@ import { CoinBadge } from "./coin-badge";
 export function TaskRowBody({
   title,
   struck = false,
+  muted = false,
   trailing,
   details,
   coins,
@@ -17,6 +18,8 @@ export function TaskRowBody({
   title: string;
   /** A done row: the title is struck through and grey. */
   struck?: boolean;
+  /** A row the person cannot do: the title is grey. */
+  muted?: boolean;
   /** The control at the top right of line 1. */
   trailing?: ReactNode;
   /** Small grey text on the left of line 2. */
@@ -29,7 +32,7 @@ export function TaskRowBody({
   return (
     <div className="min-w-0 flex-1">
       <div className="flex min-h-6 items-start gap-1">
-        <p className={cn("min-w-0 flex-1 pt-0.5 leading-5 font-medium [overflow-wrap:anywhere]", struck && "text-muted-foreground line-through")}>
+        <p className={cn("min-w-0 flex-1 pt-0.5 leading-5 font-medium [overflow-wrap:anywhere]", muted && "text-muted-foreground", struck && "text-muted-foreground line-through")}>
           {title}
         </p>
         {trailing}
