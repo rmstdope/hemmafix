@@ -443,7 +443,7 @@ export async function completeInstance(
         const [who] = await tx.select({ name: user.name }).from(user).where(eq(user.id, row.assigneeId!));
         throw new UserError(bonusOnlyForMessage(row.title, (who?.name ?? "").split(" ")[0] ?? ""));
       }
-      const [last] = await latestTicks(tx, [row.choreId]);
+      const [last] = await latestTicks(tx, actor.householdId, [row.choreId]);
       const until = last && availableAt(last.doneAt!, cooldown);
       if (until && until > new Date()) throw new UserError(bonusWaitingMessage(row.title, againWhen(until, todayIso())));
     }
@@ -802,7 +802,7 @@ export async function listOpenInstances(actor: Actor, filter: BoardFilter): Prom
 }
 
 /** The latest tick of each of these tasks that has one. */
-function latestTicks(ex: Pick<typeof db, "selectDistinctOn">, choreIds: string[]) {
+function latestTicks(ex: Pick<typeof db, "selectDistinctOn">, householdId: string, choreIds: string[]) {
   return ex
     .selectDistinctOn([choreInstance.choreId], {
       choreId: choreInstance.choreId,
@@ -813,7 +813,14 @@ function latestTicks(ex: Pick<typeof db, "selectDistinctOn">, choreIds: string[]
     })
     .from(choreInstance)
     .leftJoin(completer, eq(completer.id, choreInstance.completedById))
-    .where(and(inArray(choreInstance.choreId, choreIds), isNotNull(choreInstance.completedAt)))
+    // The household first: it keeps the lookup on the (household, completed) index.
+    .where(
+      and(
+        eq(choreInstance.householdId, householdId),
+        inArray(choreInstance.choreId, choreIds),
+        isNotNull(choreInstance.completedAt),
+      ),
+    )
     .orderBy(choreInstance.choreId, desc(choreInstance.completedAt));
 }
 
@@ -821,7 +828,7 @@ function latestTicks(ex: Pick<typeof db, "selectDistinctOn">, choreIds: string[]
 async function withWaiting(actor: Actor, views: InstanceView[]): Promise<InstanceView[]> {
   const bonus = views.filter((v) => v.cooldown);
   if (bonus.length === 0) return views;
-  const ticks = new Map((await latestTicks(db, bonus.map((v) => v.choreId))).map((t) => [t.choreId, t]));
+  const ticks = new Map((await latestTicks(db, actor.householdId, bonus.map((v) => v.choreId))).map((t) => [t.choreId, t]));
   const now = new Date();
   return views.map((v) => {
     const last = ticks.get(v.choreId);

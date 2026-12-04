@@ -135,6 +135,25 @@ describe("the task tools", () => {
     }
   });
 
+  it("ticks a bonus chore, says when it must wait, and can undo the tick", async () => {
+    const roomId = await seedKitchen();
+    const [c] = await db
+      .insert(chore)
+      .values({ householdId: homeId, roomId, title: "Diska", cooldownUnit: "hour", cooldownInterval: 1 })
+      .returning({ id: chore.id });
+    const [i] = await db.insert(choreInstance).values({ householdId: homeId, choreId: c!.id }).returning({ id: choreInstance.id });
+
+    expect((await taskCall("anna", "bocka_av_syssla", { instanceId: i!.id })).isError).toBeFalsy();
+    const [next] = await openOf(c!.id);
+    const refused = await taskCall("anna", "bocka_av_syssla", { instanceId: next!.id });
+    expect(refused.isError).toBe(true);
+    expect(said(refused)).toMatch(/^Diska kan bockas av igen (kl|imorgon) \d\d:\d\d\.$/);
+
+    expect(said(await taskCall("anna", "visa_sysslor_med_id"))).toContain(i!.id);
+    expect((await taskCall("anna", "angra_avbockning", { instanceId: i!.id })).isError).toBeFalsy();
+    expect((await openOf(c!.id)).map((o) => o.id)).toEqual([i!.id]);
+  });
+
   it("asks the client to confirm exactly what removes or overwrites", async () => {
     const res = await rpc("anna", "tools/list");
     const tools = res.result.tools as { name: string; annotations?: { destructiveHint?: boolean; readOnlyHint?: boolean } }[];

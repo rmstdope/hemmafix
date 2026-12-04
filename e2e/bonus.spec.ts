@@ -151,6 +151,7 @@ test("doing a bonus chore leaves it waiting for everyone until it is undone", as
   await hers.getByRole("button", { name: "Plocka ur diskmaskinen: markera som klar" }).click();
   await expect(mine).toContainText(`Klar av ${annaName}`);
   const lock = mine.getByRole("button", { name: /^Plocka ur diskmaskinen kan bockas av igen (kl|imorgon) \d\d:\d\d\.$/ });
+  // Forced: the lock is aria-disabled on purpose, which Playwright would wait out.
   await lock.click({ force: true });
   await expect(child.getByText(/^Plocka ur diskmaskinen kan bockas av igen (kl|imorgon) \d\d:\d\d\.$/)).toBeVisible();
   await expect(mine).toContainText(`Klar av ${annaName}`);
