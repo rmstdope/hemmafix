@@ -1,11 +1,18 @@
 import "server-only";
 import { cache } from "react";
 import { z } from "zod";
-import { aliasedTable, and, asc, desc, eq, gt, gte, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { aliasedTable, and, asc, desc, eq, gt, gte, isNotNull, isNull, ne, inArray, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { chore, choreInstance, dailyChest, floor, highFive, household, lookPurchase, membership, rewardPurchase, room, user } from "@/db/schema";
 import type { UndoDebt } from "@/lib/debt";
-import { BONUS_NOT_YET, BONUS_ONLY_IN_APP, bonusOnlyForMessage, type Cooldown } from "@/lib/cooldown";
+import {
+  againWhen,
+  availableAt,
+  BONUS_ONLY_IN_APP,
+  bonusOnlyForMessage,
+  bonusWaitingMessage,
+  type Cooldown,
+} from "@/lib/cooldown";
 import { addDays, HOME_TIME_ZONE, todayIso } from "@/lib/dates";
 import { UserError } from "@/lib/errors";
 import { assertCan, can, mayDoBonus, type Role } from "@/lib/permissions";
@@ -391,7 +398,8 @@ export async function deleteChore(actor: Actor, id: string) {
 
 /**
  * Ticks off an open instance. For a recurring task the next instance is created at once,
- * due one interval after today, and assigned to whoever does the task every time.
+ * due one interval after today, and assigned to whoever does the task every time. A bonus chore
+ * gets its next instance too, which waits until the chore's wait has passed since this tick.
  */
 export async function completeInstance(
   actor: Actor,
@@ -417,7 +425,10 @@ export async function completeInstance(
         coins: chore.coins,
         dueDate: choreInstance.dueDate,
         assigneeId: choreInstance.assigneeId,
+        cooldownUnit: chore.cooldownUnit,
         cooldownInterval: chore.cooldownInterval,
+        createdAt: choreInstance.createdAt,
+        undatedSince: choreInstance.undatedSince,
       })
       .from(choreInstance)
       .innerJoin(chore, eq(chore.id, choreInstance.choreId))
@@ -426,12 +437,15 @@ export async function completeInstance(
     if (!row || row.archivedAt) throw new UserError("Uppgiften finns inte längre");
     if (row.completedAt) throw new UserError("Någon har redan bockat av den");
 
-    if (row.cooldownInterval !== null) {
+    const cooldown = cooldownOf(row);
+    if (cooldown) {
       if (!mayDoBonus(actor.userId, row.assigneeId)) {
         const [who] = await tx.select({ name: user.name }).from(user).where(eq(user.id, row.assigneeId!));
         throw new UserError(bonusOnlyForMessage(row.title, (who?.name ?? "").split(" ")[0] ?? ""));
       }
-      throw new UserError(BONUS_NOT_YET);
+      const [last] = await latestTicks(tx, [row.choreId]);
+      const until = last && availableAt(last.doneAt!, cooldown);
+      if (until && until > new Date()) throw new UserError(bonusWaitingMessage(row.title, againWhen(until, todayIso())));
     }
 
     // Only if still open: correct even without the lock above, which just makes the loser
@@ -461,12 +475,14 @@ export async function completeInstance(
     if (ticked.length === 0) throw new UserError("Någon har redan bockat av den");
 
     const recurrence = recurrenceOf(row);
-    if (recurrence) {
+    if (recurrence || cooldown) {
       await tx.insert(choreInstance).values({
         choreId: row.choreId,
         householdId: actor.householdId,
-        dueDate: nextDueDate(todayIso(), recurrence),
+        dueDate: recurrence ? nextDueDate(todayIso(), recurrence) : null,
         assigneeId: row.seriesAssigneeId,
+        // A bonus chore keeps its place among the others when it comes back.
+        ...(cooldown && { createdAt: row.createdAt, undatedSince: row.undatedSince }),
       });
     }
 
@@ -524,6 +540,8 @@ export async function uncompleteInstance(
         completedById: choreInstance.completedById,
         coins: choreInstance.coins,
         archivedAt: chore.archivedAt,
+        seriesAssigneeId: chore.assigneeId,
+        cooldownInterval: chore.cooldownInterval,
       })
       .from(choreInstance)
       .innerJoin(chore, eq(chore.id, choreInstance.choreId))
@@ -571,7 +589,16 @@ export async function uncompleteInstance(
     await tx.delete(highFive).where(eq(highFive.instanceId, target));
     await tx
       .update(choreInstance)
-      .set({ completedAt: null, completedById: null, doneTitle: null, doneRoomId: null, coins: null, tickedOn: null })
+      .set({
+        completedAt: null,
+        completedById: null,
+        doneTitle: null,
+        doneRoomId: null,
+        coins: null,
+        tickedOn: null,
+        // Who a bonus chore is for may have changed while it waited.
+        ...(row.cooldownInterval !== null && { assigneeId: row.seriesAssigneeId }),
+      })
       .where(eq(choreInstance.id, target));
     return { kind: "undone", debt };
   });
@@ -668,6 +695,19 @@ export type InstanceView = {
   isLatestTick: boolean;
   /** What a tick of the task gives; for a done row what that tick gave (null: before coins existed). */
   coins: number | null;
+  /** Set while a bonus chore cannot be done again; null for every other row. */
+  waiting: Waiting | null;
+};
+
+export type Waiting = {
+  /** The done instance that started the wait, the one to undo. */
+  doneId: string;
+  doneById: string | null;
+  doneByName: string | null;
+  doneAt: Date;
+  until: Date;
+  /** Whether the viewer may undo that tick. */
+  canUndo: boolean;
 };
 
 const completer = aliasedTable(user, "completer");
@@ -712,7 +752,8 @@ type Row = { [K in keyof typeof instanceColumns]: unknown } & {
 
 function toView({ recurrenceUnit, recurrenceInterval, cooldownUnit, cooldownInterval, ...rest }: Row & { isLatestTick?: boolean }): InstanceView {
   return {
-    ...(rest as Omit<InstanceView, "recurrence" | "cooldown" | "isLatestTick">),
+    ...(rest as Omit<InstanceView, "recurrence" | "cooldown" | "isLatestTick" | "waiting">),
+    waiting: null,
     cooldown: cooldownOf({ cooldownUnit, cooldownInterval }),
     recurrence: recurrenceOf({ recurrenceUnit, recurrenceInterval }),
     isLatestTick: rest.isLatestTick ?? false,
@@ -757,14 +798,48 @@ export async function listOpenInstances(actor: Actor, filter: BoardFilter): Prom
     ),
   );
   // Ordered here and not in the query: the browser sorts with the same function after a move.
-  return rows.map((r) => toView(r as Row)).sort(byOpenOrder);
+  return withWaiting(actor, rows.map((r) => toView(r as Row)).sort(byOpenOrder));
+}
+
+/** The latest tick of each of these tasks that has one. */
+function latestTicks(ex: Pick<typeof db, "selectDistinctOn">, choreIds: string[]) {
+  return ex
+    .selectDistinctOn([choreInstance.choreId], {
+      choreId: choreInstance.choreId,
+      doneId: choreInstance.id,
+      doneAt: choreInstance.completedAt,
+      doneById: choreInstance.completedById,
+      doneByName: completer.name,
+    })
+    .from(choreInstance)
+    .leftJoin(completer, eq(completer.id, choreInstance.completedById))
+    .where(and(inArray(choreInstance.choreId, choreIds), isNotNull(choreInstance.completedAt)))
+    .orderBy(choreInstance.choreId, desc(choreInstance.completedAt));
+}
+
+/** Marks the bonus chores whose wait since their latest tick has not passed. */
+async function withWaiting(actor: Actor, views: InstanceView[]): Promise<InstanceView[]> {
+  const bonus = views.filter((v) => v.cooldown);
+  if (bonus.length === 0) return views;
+  const ticks = new Map((await latestTicks(db, bonus.map((v) => v.choreId))).map((t) => [t.choreId, t]));
+  const now = new Date();
+  return views.map((v) => {
+    const last = ticks.get(v.choreId);
+    if (!v.cooldown || !last) return v;
+    const until = availableAt(last.doneAt!, v.cooldown);
+    if (until <= now) return v;
+    const { doneId, doneById, doneByName } = last;
+    const undo = canUndo(actor, { completedById: doneById, isLatestTick: true });
+    return { ...v, waiting: { doneId, doneById, doneByName, doneAt: last.doneAt!, until, canUndo: undo } };
+  });
 }
 
 /**
  * Ticked off in the last week, newest first, so a mistaken tick can be undone. Children see
- * only their own: seeing what someone else has done is for adults.
+ * only their own: seeing what someone else has done is for adults. `bonus: false` leaves out
+ * bonus chores, which stay in the open list instead of moving to the done ones.
  */
-export async function listRecentlyCompleted(actor: Actor): Promise<InstanceView[]> {
+export async function listRecentlyCompleted(actor: Actor, { bonus = true } = {}): Promise<InstanceView[]> {
   assertCan(actor, "task:view");
   const rows = await selectInstances(
     and(
@@ -772,6 +847,7 @@ export async function listRecentlyCompleted(actor: Actor): Promise<InstanceView[
       isNull(chore.archivedAt),
       isNotNull(choreInstance.completedAt),
       gt(choreInstance.completedAt, sql`now() - interval '7 days'`),
+      bonus ? undefined : isNull(chore.cooldownInterval),
       // Who did what is for adults to see; children see their own ticks.
       can(actor.role, "history:view-anyone") ? undefined : eq(choreInstance.completedById, actor.userId),
     ),

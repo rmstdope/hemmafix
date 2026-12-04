@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { E2E_BASE_URL } from "./support/env";
-import { logIn, seedChore, seedRooms } from "./support/family";
+import { logIn, logInWithChestTaken, seedChore, seedRooms } from "./support/family";
 import { expect, test } from "./support/test";
 import { todayIso } from "../src/lib/dates";
 
@@ -38,10 +38,6 @@ test("an adult adds, gives away, changes and removes a bonus chore", async ({ pa
   await expect(mine).toContainText("Kök · Alla");
   // Not counted in the tab.
   await expect(page.getByRole("tab", { name: "Nu, 1 uppgift" })).toBeVisible();
-
-  await mine.getByRole("button", { name: "Plocka ur diskmaskinen: markera som klar" }).click();
-  await expect(page.getByText("Bonusuppgifter kan inte bockas av ännu.")).toBeVisible();
-  await expect(mine).toBeVisible();
 
   await mine.getByRole("button", { name: "Plocka ur diskmaskinen: mer" }).click();
   await expect(mine.getByRole("button", { name: "Alla gånger" })).toHaveCount(0);
@@ -117,4 +113,47 @@ test("an ordinary chore cannot become a bonus chore, and a routine has no Bonus"
   await form.getByRole("combobox", { name: "Rutin" }).selectOption({ index: 1 });
   await expect(form.getByRole("radio", { name: "Bonus" })).toHaveCount(0);
   await expect(form.getByRole("radio", { name: "En gång" })).toBeChecked();
+});
+
+test("doing a bonus chore leaves it waiting for everyone until it is undone", async ({ page, context, browser }) => {
+  const anna = await logInWithChestTaken(context, "anna", "adult");
+  await seedRooms("Kök");
+  const childContext = await browser.newContext({ baseURL: E2E_BASE_URL, locale: "sv-SE" });
+  const bo = await logInWithChestTaken(childContext, "bo", "child");
+  const child = await childContext.newPage();
+  const boName = bo.name.split(" ")[0]!;
+  const annaName = anna.name.split(" ")[0]!;
+
+  await page.goto("/");
+  await addBonus(page, "Plocka ur diskmaskinen");
+  await addBonus(page, "Bära ut soporna");
+  const titles = (p: Page) => group(p).getByRole("listitem").locator("p.font-medium");
+  await child.goto("/");
+  await expect(titles(child)).toHaveText(["Plocka ur diskmaskinen", "Bära ut soporna"]);
+
+  const mine = row(child, "Plocka ur diskmaskinen");
+  await mine.getByRole("button", { name: "Plocka ur diskmaskinen: markera som klar" }).click();
+  // It stays, sinks to the end and says who did it and when it is back.
+  await expect(mine).toContainText(/Kök · Klar av mig · Igen (kl|imorgon) \d\d:\d\d/);
+  await expect(titles(child)).toHaveText(["Bära ut soporna", "Plocka ur diskmaskinen"]);
+  await expect(mine.getByRole("button", { name: "Plocka ur diskmaskinen: ångra klar" })).toBeVisible();
+  await expect(child.getByText(/Klart senaste veckan/)).toHaveCount(0);
+
+  // The adult sees it at once, without a reload, and may undo it.
+  const hers = row(page, "Plocka ur diskmaskinen");
+  await expect(hers).toContainText(new RegExp(`Kök · Klar av ${boName} · Igen (kl|imorgon) \\d\\d:\\d\\d`));
+  await hers.getByRole("button", { name: "Plocka ur diskmaskinen: ångra klar" }).click();
+  await expect(hers).toContainText("Kök · Alla");
+  await expect(mine).toContainText("Kök · Alla");
+  await expect(titles(child)).toHaveText(["Plocka ur diskmaskinen", "Bära ut soporna"]);
+
+  // Done by the adult, the child sees a lock that only says when it is back.
+  await hers.getByRole("button", { name: "Plocka ur diskmaskinen: markera som klar" }).click();
+  await expect(mine).toContainText(`Klar av ${annaName}`);
+  const lock = mine.getByRole("button", { name: /^Plocka ur diskmaskinen kan bockas av igen (kl|imorgon) \d\d:\d\d\.$/ });
+  await lock.click({ force: true });
+  await expect(child.getByText(/^Plocka ur diskmaskinen kan bockas av igen (kl|imorgon) \d\d:\d\d\.$/)).toBeVisible();
+  await expect(mine).toContainText(`Klar av ${annaName}`);
+
+  await childContext.close();
 });

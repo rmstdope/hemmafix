@@ -44,7 +44,7 @@ async function Board({ searchParams }: { searchParams: PageProps<"/">["searchPar
     listMembers(member.householdId),
     listFloors(member.householdId),
     listRooms(member.householdId),
-    listRecentlyCompleted(member),
+    listRecentlyCompleted(member, { bonus: false }),
     isAdult ? listRoutinesWithTasks(member) : [],
     listHighFiveNotes(member),
     listGoldRows(member),

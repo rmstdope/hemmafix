@@ -17,7 +17,7 @@ import { Modal } from "@/components/modal";
 import { undoDebtText, undoDebtTitle, type UndoDebt } from "@/lib/debt";
 import { joinNames } from "@/lib/high-fives";
 import { DEFAULT_COINS } from "@/lib/coins";
-import { BONUS_NOT_YET, bonusAssignedNotice, bonusOnlyForMessage } from "@/lib/cooldown";
+import { againWhen, bonusAssignedNotice, bonusOnlyForMessage, bonusWaitingMessage } from "@/lib/cooldown";
 import { mayDoBonus } from "@/lib/permissions";
 import { formatDue } from "@/lib/dates";
 import { earlyDetail, isNotYetDue, lockedDetail, lockedLabel, lockedMessage } from "@/lib/early-tick";
@@ -96,6 +96,11 @@ export function ChoreItem({
   const bonus = !completed && t.cooldown !== null;
   const othersBonus = bonus && !mayDoBonus(currentUserId, assigneeId);
   const onlyForText = othersBonus ? bonusOnlyForMessage(t.title, realFirstName(assigneeId)) : "";
+  // A bonus chore that waits says so instead of who it is for.
+  const waiting = bonus ? t.waiting : null;
+  const again = waiting ? againWhen(waiting.until, today) : "";
+  const lockedText = waiting ? bonusWaitingMessage(t.title, again) : onlyForText;
+  const dimmed = othersBonus || waiting !== null;
 
   const run = (
     fn: () => Promise<ActionState<CompleteReport | UndoReport>>,
@@ -137,10 +142,10 @@ export function ChoreItem({
   if (hidden) return null;
 
   return (
-    <li className={cn("rounded-xl border bg-card transition-opacity", othersBonus && "bg-muted", pending && "opacity-60")}>
+    <li className={cn("rounded-xl border bg-card transition-opacity", dimmed && "bg-muted", pending && "opacity-60")}>
       <div className="flex items-start gap-3 px-3 py-2">
-        {completed ? (
-          canUndo ? (
+        {completed || waiting?.canUndo ? (
+          canUndo || waiting?.canUndo ? (
             <Button
               variant="secondary"
               size="icon-lg"
@@ -148,7 +153,7 @@ export function ChoreItem({
               ref={undoButton}
               aria-label={`${t.title}: ångra klar`}
               // No optimistic hide: a spent tick asks first, and its row must stay where it is until the answer.
-              onClick={() => run(() => uncompleteInstance(t.id))}
+              onClick={() => run(() => uncompleteInstance(waiting?.doneId ?? t.id))}
             >
               <RotateCcw />
             </Button>
@@ -157,15 +162,15 @@ export function ChoreItem({
               <Check className="size-4" />
             </span>
           )
-        ) : locked || othersBonus ? (
+        ) : locked || dimmed ? (
           <Button
             variant="outline"
             size="icon-lg"
             className="size-11 shrink-0 rounded-full border-dashed bg-muted/40 text-muted-foreground"
             // Not `disabled`: the circle stays reachable by keyboard and a screen reader, and explains itself when pressed.
             aria-disabled
-            aria-label={othersBonus ? onlyForText : lockedLabel(t.title, t.dueDate!, today)}
-            onClick={() => toast(othersBonus ? onlyForText : lockedMessage(t.title, t.dueDate!, today))}
+            aria-label={dimmed ? lockedText : lockedLabel(t.title, t.dueDate!, today)}
+            onClick={() => toast(dimmed ? lockedText : lockedMessage(t.title, t.dueDate!, today))}
           >
             <Lock />
           </Button>
@@ -175,18 +180,17 @@ export function ChoreItem({
             size="icon-lg"
             className="tick-box size-11 shrink-0 rounded-full"
             aria-label={`${t.title}: markera som klar`}
-            onClick={(e) =>
-              bonus
-                ? // Doing a bonus chore is not built yet (the server refuses too).
-                  toast(BONUS_NOT_YET)
-                : run(
+            onClick={(e) => {
+              // A bonus chore stays on the list, so a second press must not send a second tick.
+              if (pending) return;
+              run(
                 () => completeInstance(t.id),
-                () => setHidden(true),
+                bonus ? undefined : () => setHidden(true),
                 undefined,
                 noCoinsYet ? undefined : startShower(e.currentTarget.getBoundingClientRect(), t.coins ?? DEFAULT_COINS),
                 e.currentTarget.closest("li"),
-              )
-            }
+              );
+            }}
           >
             <Check className="opacity-40" />
           </Button>
@@ -195,9 +199,9 @@ export function ChoreItem({
         <TaskRowBody
           title={t.title}
           struck={completed}
-          muted={othersBonus}
+          muted={dimmed}
           coins={t.coins}
-          faded={completed || noCoinsYet || othersBonus}
+          faded={completed || noCoinsYet || dimmed}
           details={
             <>
               {t.roomName && <span>{roomLabel(t.roomName, t.floorName, showFloors)}</span>}
@@ -219,7 +223,19 @@ export function ChoreItem({
                   <span>Klar av {t.completedById === currentUserId ? "mig" : t.completedByName.split(" ")[0]}</span>
                 </>
               )}
-              {bonus && (
+              {waiting && (
+                <>
+                  {t.roomName && <span aria-hidden> · </span>}
+                  {waiting.doneByName && (
+                    <>
+                      <span>Klar av {waiting.doneById === currentUserId ? "mig" : waiting.doneByName.split(" ")[0]}</span>
+                      <span aria-hidden> · </span>
+                    </>
+                  )}
+                  <span>Igen {again}</span>
+                </>
+              )}
+              {bonus && !waiting && (
                 <>
                   {t.roomName && <span aria-hidden> · </span>}
                   <span>
@@ -371,7 +387,7 @@ export function ChoreItem({
               className="min-h-11 grow sm:grow-0"
               onClick={() => {
                 setAsking(null);
-                run(() => uncompleteInstance(t.id, true), () => setHidden(true));
+                run(() => uncompleteInstance(waiting?.doneId ?? t.id, true), waiting ? undefined : () => setHidden(true));
               }}
             >
               Ångra ändå

@@ -1,3 +1,4 @@
+import { addDays, formatShortDay, formatTime, todayIso } from "./dates";
 import { mayDoBonus } from "./permissions";
 
 /**
@@ -17,21 +18,41 @@ const WORDS: Record<CooldownUnit, { one: string; many: string }> = {
 export const cooldownUnitWord = (unit: CooldownUnit, interval: number) => WORDS[unit][interval === 1 ? "one" : "many"];
 export const formatCooldown = ({ unit, interval }: Cooldown) => `${interval} ${cooldownUnitWord(unit, interval)}`;
 
-/** Doing a bonus chore is not built yet; this is what a tick answers until it is. */
-export const BONUS_NOT_YET = "Bonusuppgifter kan inte bockas av ännu.";
 export const BONUS_ONLY_IN_APP = "En bonusuppgift kan bara ändras i appen.";
 export const bonusOnlyForMessage = (title: string, name: string) => `${title} är bara för ${name}.`;
 export const bonusAssignedNotice = (title: string, name: string | null) =>
   `${name ? `Bara ${name}` : "Alla"} kan göra ”${title}”`;
 
-/** The ordinary chores and the bonus chores, each in the order given; bonus chores the viewer cannot do come last. */
-export function splitBonus<T extends { cooldown: Cooldown | null; assigneeId: string | null }>(items: T[], userId: string) {
-  const bonus = items.filter((t) => t.cooldown !== null);
+const UNIT_MS: Record<CooldownUnit, number> = { minute: 60_000, hour: 3_600_000, day: 86_400_000 };
+
+/** When a bonus chore done at `doneAt` can be done again: on a whole minute, so the time shown is true. */
+export function availableAt(doneAt: Date, { unit, interval }: Cooldown): Date {
+  return new Date(Math.ceil((doneAt.getTime() + UNIT_MS[unit] * interval) / 60_000) * 60_000);
+}
+
+/** "kl 14:30", "imorgon 07:00" or "tor 07:00", in the household's time zone; `today` is YYYY-MM-DD there. */
+export function againWhen(until: Date, today: string): string {
+  const day = todayIso(until);
+  const time = formatTime(until);
+  if (day === today) return `kl ${time}`;
+  if (day === addDays(today, 1)) return `imorgon ${time}`;
+  return `${formatShortDay(day).split(" ")[0]} ${time}`;
+}
+
+export const bonusWaitingMessage = (title: string, when: string) => `${title} kan bockas av igen ${when}.`;
+
+/**
+ * The ordinary chores and the bonus chores, each in the order given. Among the bonus chores, those
+ * the viewer cannot do come after those they can, and those that wait come last, latest done at the end.
+ */
+export function splitBonus<
+  T extends { cooldown: Cooldown | null; assigneeId: string | null; waiting?: { doneAt: Date } | null },
+>(items: T[], userId: string) {
+  const rank = (t: T) => (t.waiting ? 2 : mayDoBonus(userId, t.assigneeId) ? 0 : 1);
   return {
     tasks: items.filter((t) => t.cooldown === null),
-    bonus: [
-      ...bonus.filter((t) => mayDoBonus(userId, t.assigneeId)),
-      ...bonus.filter((t) => !mayDoBonus(userId, t.assigneeId)),
-    ],
+    bonus: items
+      .filter((t) => t.cooldown !== null)
+      .sort((a, b) => rank(a) - rank(b) || (a.waiting?.doneAt.getTime() ?? 0) - (b.waiting?.doneAt.getTime() ?? 0)),
   };
 }
