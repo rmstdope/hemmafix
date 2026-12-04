@@ -5,7 +5,7 @@ import { aliasedTable, and, asc, desc, eq, gt, gte, isNotNull, isNull, ne, or, s
 import { db } from "@/db";
 import { chore, choreInstance, dailyChest, floor, highFive, household, lookPurchase, membership, rewardPurchase, room, user } from "@/db/schema";
 import type { UndoDebt } from "@/lib/debt";
-import { BONUS_NOT_YET, bonusOnlyForMessage, type Cooldown } from "@/lib/cooldown";
+import { BONUS_NOT_YET, BONUS_ONLY_IN_APP, bonusOnlyForMessage, type Cooldown } from "@/lib/cooldown";
 import { addDays, HOME_TIME_ZONE, todayIso } from "@/lib/dates";
 import { UserError } from "@/lib/errors";
 import { assertCan, can, mayDoBonus, type Role } from "@/lib/permissions";
@@ -184,7 +184,7 @@ export async function editChore(actor: Actor, openInstanceId: string, raw: unkno
     // A task is never turned into a bonus chore, or back. The app cannot ask for it; Claude can.
     const isBonus = current.cooldownInterval !== null;
     if (isBonus !== (input.cooldown !== null)) {
-      throw new UserError(isBonus ? "En bonusuppgift kan bara ändras i appen." : INVALID_INPUT);
+      throw new UserError(isBonus ? BONUS_ONLY_IN_APP : INVALID_INPUT);
     }
     const target = current.choreId;
     const [r] = await tx
@@ -224,19 +224,24 @@ export async function editChore(actor: Actor, openInstanceId: string, raw: unkno
   });
 }
 
+/** Whether an instance of the actor's home belongs to a bonus chore. */
+export async function isBonusInstance(actor: Actor, id: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: choreInstance.id })
+    .from(choreInstance)
+    .innerJoin(chore, eq(chore.id, choreInstance.choreId))
+    .where(and(eq(choreInstance.id, id), eq(choreInstance.householdId, actor.householdId), isNotNull(chore.cooldownInterval)));
+  return row !== undefined;
+}
+
 /** Assigns one open instance (this time only). */
 export async function assignInstance(actor: Actor, id: string, assigneeId: string | null) {
   assertCan(actor, "task:assign");
   const who = assigneeIdInput.parse(assigneeId);
   await assertMember(db, actor.householdId, who);
   const target = instanceIdInput.parse(id);
-  const [bonus] = await db
-    .select({ id: choreInstance.id })
-    .from(choreInstance)
-    .innerJoin(chore, eq(chore.id, choreInstance.choreId))
-    .where(and(eq(choreInstance.id, target), eq(choreInstance.householdId, actor.householdId), isNotNull(chore.cooldownInterval)));
   // Who a bonus chore is for belongs to the chore itself (assignChore).
-  if (bonus) throw new UserError("En bonusuppgift tilldelas för alla gånger.");
+  if (await isBonusInstance(actor, target)) throw new UserError("En bonusuppgift tilldelas för alla gånger.");
   const updated = await db
     .update(choreInstance)
     .set({ assigneeId: who })

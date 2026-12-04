@@ -19,6 +19,7 @@ export const formatCooldown = ({ unit, interval }: Cooldown) => `${interval} ${c
 
 /** Doing a bonus chore is not built yet; this is what a tick answers until it is. */
 export const BONUS_NOT_YET = "Bonusuppgifter kan inte bockas av ännu.";
+export const BONUS_ONLY_IN_APP = "En bonusuppgift kan bara ändras i appen.";
 export const bonusOnlyForMessage = (title: string, name: string) => `${title} är bara för ${name}.`;
 export const bonusAssignedNotice = (title: string, name: string | null) =>
   `${name ? `Bara ${name}` : "Alla"} kan göra ”${title}”`;

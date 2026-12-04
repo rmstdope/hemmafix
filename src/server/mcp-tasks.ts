@@ -4,6 +4,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { db } from "@/db";
 import { chore, choreInstance } from "@/db/schema";
+import { BONUS_ONLY_IN_APP } from "@/lib/cooldown";
 import { DEFAULT_COINS } from "@/lib/coins";
 import { CHORE_TEMPLATES } from "@/lib/chore-templates";
 import { todayIso } from "@/lib/dates";
@@ -188,6 +189,8 @@ export function registerTaskTools(server: McpServer, userId: string): void {
     ({ instanceId, mynt, ...rest }) =>
       runAsMember(userId, true, async (actor) => {
         assertIds(instanceId, rest.roomId);
+        // Asked before the input is checked: whatever Claude left out, this is the answer.
+        if (await chores.isBonusInstance(actor, instanceId)) throw new UserError(BONUS_ONLY_IN_APP);
         await chores.editChore(actor, instanceId, { ...rest, coins: mynt });
         return taskEditedText(rest.title.trim());
       }),
