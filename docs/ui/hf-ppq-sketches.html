@@ -1,0 +1,93 @@
+<!doctype html>
+<!--
+  A starter sheet for one round of concept sketches (skills/agree-experience, "Sketching the idea
+  first"; the agreed look is docs/ui/cb-icwi-concept-sketches.html). Copy it to the scratchpad as
+  <id>-sketches-<round>.html, set TITLE and IDEAS, and replace each idea's draw function. Two to
+  four ideas, never one and never more. Set AGREED to the agreed idea's letter only for the copy
+  kept in docs/ui/: it circles that idea in red and writes "agreed" beside it.
+
+  The look is marker on a whiteboard: wobbly doubled strokes, a handwriting typeface, real words on
+  the screen, one blue accent plus hatched fill for what the idea is about, red notes and arrows in
+  the margin. Rectangles and words only; no styling, no exact sizes.
+-->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sketches, round 2 · A chore you can do again and again for coins</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  body{margin:0;background:#fdfcf8;font-family:system-ui,sans-serif;color:#222}
+  header{padding:14px 20px;border-bottom:1px solid #ddd;background:#fff}
+  h1{margin:0;font-size:18px} p{margin:4px 0 0;font-size:13px;color:#555}
+  /* One idea above the other, each at full width, so a sheet reads on a narrow screen (cb-395b). */
+  main{padding:20px;max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:24px}
+  svg{display:block;width:100%;height:auto;background:#fffef9;border:1px solid #e6e2d6;border-radius:4px}
+</style>
+<script>
+// The hand-drawn helper. Every stroke is drawn twice with a little jitter; the seed is fixed so a
+// sheet looks the same each time it is opened.
+const BLUE = '#1971c2', RED = '#c92a2a', INK = '#1e1e1e';
+function Sketch(svg, o){ this.svg = svg; this.o = Object.assign({stroke: INK, w: 2.4, jit: 1.4, double: true, font: "'Caveat', cursive"}, o || {}); this.seed = 7; }
+Sketch.prototype.r = function(){ this.seed = (this.seed * 9301 + 49297) % 233280; return this.seed / 233280 - 0.5; };
+Sketch.prototype.add = function(tag, attrs, text){ const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text) e.textContent = text; this.svg.appendChild(e); return e; };
+Sketch.prototype.line = function(x1, y1, x2, y2, o){ o = Object.assign({}, this.o, o || {}); for (let p = 0; p < (o.double ? 2 : 1); p++){ const j = o.jit, mx = (x1 + x2) / 2 + this.r() * j * 2, my = (y1 + y2) / 2 + this.r() * j * 2; this.add('path', {d: `M${x1 + this.r() * j},${y1 + this.r() * j} Q${mx},${my} ${x2 + this.r() * j},${y2 + this.r() * j}`, fill: 'none', stroke: o.stroke, 'stroke-width': o.w * (p ? 0.7 : 1), 'stroke-linecap': 'round', opacity: p ? 0.6 : 1}); } };
+Sketch.prototype.rect = function(x, y, w, h, o){ this.line(x, y, x + w, y, o); this.line(x + w, y, x + w, y + h, o); this.line(x + w, y + h, x, y + h, o); this.line(x, y + h, x, y, o); };
+Sketch.prototype.hachure = function(x, y, w, h, color, gap){ gap = gap || 8; for (let i = -h; i < w; i += gap){ const ax = Math.max(x, x + i), ay = y + Math.max(0, -i), bx = Math.min(x + w, x + i + h), by = y + Math.min(h, w - i); this.line(ax, ay, bx, by, {stroke: color || BLUE, w: 1.3, double: false, jit: 0.8}); } };
+Sketch.prototype.text = function(x, y, s, o){ o = Object.assign({size: 22, fill: this.o.stroke, anchor: 'start'}, o || {}); this.add('text', {x, y, 'font-family': this.o.font, 'font-size': o.size, fill: o.fill, 'text-anchor': o.anchor}, s); };
+Sketch.prototype.arrow = function(x1, y1, x2, y2, o){ this.line(x1, y1, x2, y2, o); const a = Math.atan2(y2 - y1, x2 - x1); this.line(x2, y2, x2 - 12 * Math.cos(a - 0.5), y2 - 12 * Math.sin(a - 0.5), o); this.line(x2, y2, x2 - 12 * Math.cos(a + 0.5), y2 - 12 * Math.sin(a + 0.5), o); };
+Sketch.prototype.note = function(x, y, s){ this.text(x, y, s, {fill: RED}); };
+// A loose hand-drawn loop, squarish so it takes in a box's corners: the kept sheet's mark on the agreed idea.
+Sketch.prototype.ring = function(cx, cy, rx, ry){ const f = t => Math.sign(t) * Math.pow(Math.abs(t), 0.3); let d = ''; for (let a = 0; a <= 6.75; a += 0.12){ const k = 1 + this.r() * 0.025 + (a > 6.3 ? 0.04 : 0); d += (a ? ' L' : 'M') + (cx + rx * k * f(Math.cos(a))) + ',' + (cy + ry * k * f(Math.sin(a))); } this.add('path', {d, fill: 'none', stroke: RED, 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'}); };
+</script></head><body>
+<header><h1 id="title"></h1><p>Rough sketches of the idea. Which idea do we build on?</p></header>
+<main id="sheet"></main>
+<script>
+// ---- Edit from here --------------------------------------------------------------------------
+const TITLE = 'Sketches, round 2 · A chore you can do again and again for coins';
+const AGREED = 'A';
+function phone(s){ s.rect(10, 10, 520, 340); s.line(10, 46, 530, 46); s.text(24, 36, 'Nu', {size: 26}); s.text(80, 36, 'Imorgon   Senare', {size: 20, fill: '#888'}); }
+function row(s, y, title, sub, opt){ opt = opt || {}; const c = opt.grey ? '#aaa' : INK;
+  if (opt.cool){ s.rect(26, y, 488, 40, {stroke: c}); s.text(40, y + 27, '◌', {size: 26, fill: c}); }
+  else { s.rect(26, y, 488, 40, opt.blue ? {stroke: BLUE} : {}); s.text(40, y + 27, '○', {size: 26, fill: opt.blue ? BLUE : INK}); }
+  s.text(70, y + 20, title, {size: 21, fill: c}); s.text(70, y + 36, sub, {size: 16, fill: opt.cool ? BLUE : '#888'}); s.text(470, y + 27, '10¢', {size: 18, fill: c}); }
+const IDEAS = [
+  {letter: 'A', name: 'group at the bottom, cooling ones sink in it', cost: 'extras come after the must-dos', draw(s){
+    phone(s);
+    row(s, 58, 'Dammsuga', 'Vardagsrum · Idag');
+    row(s, 106, 'Vattna blommor', 'Hall · Idag');
+    s.line(26, 168, 514, 168, {stroke: BLUE}); s.text(26, 162, 'Extra mynt (name to agree)', {size: 20, fill: BLUE});
+    row(s, 176, 'Plocka ur diskmaskinen', 'Kök · ↻ när du vill', {blue: true});
+    row(s, 224, 'Bära ut soporna', 'Hall · ↻ när du vill', {blue: true});
+    row(s, 272, 'Mata katten', 'Kök · igen kl 14:30', {cool: true, grey: true});
+    s.arrow(500, 236, 500, 276, {stroke: RED}); s.note(250, 334, 'ticked → sinks to the end of the group');
+  }},
+  {letter: 'B', name: 'group at the top, cooling ones sink in it', cost: 'extras push the must-dos down', draw(s){
+    phone(s);
+    s.text(26, 72, 'Extra mynt (name to agree)', {size: 20, fill: BLUE}); s.line(26, 78, 514, 78, {stroke: BLUE});
+    row(s, 86, 'Plocka ur diskmaskinen', 'Kök · ↻ när du vill', {blue: true});
+    row(s, 134, 'Mata katten', 'Kök · igen kl 14:30', {cool: true, grey: true});
+    s.line(26, 190, 514, 190);
+    row(s, 200, 'Dammsuga', 'Vardagsrum · Idag');
+    row(s, 248, 'Vattna blommor', 'Hall · Idag');
+    s.note(250, 334, 'extras first, must-dos below');
+  }},
+];
+// ---- to here ---------------------------------------------------------------------------------
+document.title = TITLE + ' — sketches';
+document.getElementById('title').textContent = TITLE;
+(function(){
+  // Each idea gets its own SVG, stacked down the page.
+  const sheet = document.getElementById('sheet'), x = 30, scale = 0.7, w = 460, h = 390;
+  IDEAS.forEach(idea => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    sheet.appendChild(svg);
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('transform', `translate(${x},28) scale(${scale})`);
+    svg.appendChild(g);
+    idea.draw(new Sketch(g));
+    const s = new Sketch(svg);
+    s.text(x + 5, 308, `${idea.letter} — ${idea.name}`, {size: 24});
+    s.text(x + 5, 333, idea.cost, {size: 20, fill: '#666'});
+    if (AGREED === idea.letter){ s.ring(x + 190, 184, 214, 176); s.text(x + 330, 378, 'agreed', {size: 26, fill: RED}); }
+  });
+})();
+</script></body></html>
