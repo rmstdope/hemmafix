@@ -1,0 +1,144 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Her phone wakes on the old screen and she presses the lock just after the time: what happens? · A bonus chore can be done again when its wait is over</title>
+<style>
+  body{margin:0;padding:1px 8px;background:#f4f4f5}
+  .ux-page{max-width:980px;margin:14px auto 30px;background:#fff;border:1px solid #e4e4e7;border-radius:10px}
+  .ux-head,.ux-tabs,.ux-intro{font-family:system-ui,-apple-system,sans-serif;line-height:normal;text-align:left;color:#18181b}
+  .ux-head{padding:14px 16px 0}
+  .ux-work{font-size:12px;color:#71717a;text-transform:uppercase;letter-spacing:.04em}
+  .ux-heading{margin:2px 0 10px;font-size:19px}
+  .ux-tabrow{position:relative}
+  .ux-tabrow::before,.ux-tabrow::after{content:"";position:absolute;top:0;bottom:1px;width:44px;pointer-events:none;opacity:0}
+  .ux-tabrow::before{left:0;background:linear-gradient(to left,rgba(255,255,255,0),#fff)}
+  .ux-tabrow::after{right:0;background:linear-gradient(to right,rgba(255,255,255,0),#fff)}
+  .ux-tabrow.ux-more-left::before,.ux-tabrow.ux-more-right::after{opacity:1}
+  .ux-tabs{display:flex;gap:4px;border-bottom:1px solid #e4e4e7;padding:0 16px;overflow-x:auto}
+  .ux-tab{flex:none;border:0;border-radius:0;background:none;margin:0;font:inherit;font-size:14px;padding:8px 12px;color:#52525b;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+  .ux-tab[aria-selected="true"]{color:#18181b;border-bottom-color:#7c3aed;font-weight:600}
+  .ux-tag{display:inline-block;font-size:11px;border-radius:999px;padding:1px 7px;margin-left:6px;font-weight:600}
+  .ux-rec{background:#ede9fe;color:#5b21b6}
+  .ux-agreed{background:#dcfce7;color:#166534}
+  .ux-panel[hidden]{display:none!important}
+  .ux-intro{padding:12px 16px 4px}
+  .ux-name{margin:0;font-size:16px}
+  .ux-cost{margin:3px 0 0;font-size:13px;color:#52525b}
+  .ux-why{margin:3px 0 0;font-size:13px;color:#5b21b6}
+  .ux-draw{padding:12px 16px 16px}
+</style></head><body>
+
+<style>
+.jw{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start;font-family:system-ui,-apple-system,sans-serif;color:#18181b}
+.jw .cap{font-size:13px;color:#555;margin:6px 0 0;max-width:300px}
+.jw .phone{width:300px;height:540px;background:#fff;border:9px solid #222;border-radius:30px;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.jw .content{flex:1;padding:14px;position:relative;overflow:hidden}
+.jw .hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.jw .hdr .t{font-size:18px;font-weight:600}
+.jw .right{display:flex;align-items:center;gap:6px}
+.jw .av{width:30px;height:30px;border-radius:50%;background:#a5b4fc;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff}
+.jw .coin{width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fde68a,#f59e0b 70%,#b45309);box-shadow:inset 0 0 0 1.5px #d97706;display:inline-block}
+.jw .pill{display:flex;align-items:center;gap:4px;font-weight:600;font-size:13px;background:#fef3c7;border:1px solid #fcd34d;border-radius:999px;padding:2px 9px 2px 3px}
+.jw .tabs{display:flex;gap:3px;margin-bottom:10px;font-size:11px}.jw .tab{flex:1;text-align:center;border-radius:8px;padding:5px 0;background:#f4f4f5}.jw .tab.on{background:#18181b;color:#fff}
+.jw .row{border:1px solid #e4e4e7;border-radius:12px;padding:7px 9px;margin-bottom:7px;display:flex;gap:9px;align-items:center;font-size:13px}
+.jw .tick{width:36px;height:36px;border-radius:50%;border:1.5px solid #d4d4d8;display:flex;align-items:center;justify-content:center;color:#a1a1aa;flex:none;font-size:15px}
+.jw .tick.lock{border-style:dashed;background:#fafafa;color:#71717a}
+.jw .tick.undo{background:#f4f4f5;color:#52525b}
+.jw .body{flex:1;min-width:0}.jw .meta{font-size:11.5px;color:#71717a;margin-top:2px;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.jw .badge{display:inline-flex;align-items:center;gap:3px;border:1px solid #fcd34d;background:#fef3c7;border-radius:999px;padding:1px 6px;font-size:11.5px;font-weight:600;flex:none}
+.jw .cool{background:#fafafa}.jw .cool b{color:#71717a}.jw .cool .badge{opacity:.5}
+.jw .grp{font-size:12px;font-weight:600;color:#52525b;margin:12px 0 6px;display:flex;justify-content:space-between}
+.jw .grp span{font-weight:400;color:#a1a1aa}
+.jw .nav{border-top:1px solid #e4e4e7;display:flex;justify-content:space-around;padding:7px 0 12px;font-size:11px;color:#71717a}.jw .nav .on{color:#18181b;font-weight:600}
+.jw .toast{position:absolute;left:12px;right:12px;bottom:12px;background:#18181b;color:#fff;border-radius:10px;padding:9px 11px;font-size:13px}
+.jw .sheet{position:absolute;inset:60px 0 0 0;background:#fff;border-top-left-radius:16px;border-top-right-radius:16px;box-shadow:0 -6px 24px rgba(0,0,0,.18);padding:14px;font-size:13px}
+.jw .sheet h4{margin:0 0 10px;font-size:15px}
+.jw .lbl{color:#71717a;font-size:12px;margin:8px 0 3px}
+.jw .field{border:1px solid #d4d4d8;border-radius:8px;padding:7px 9px;font-size:13px}
+.jw .seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:3px;background:#f4f4f5;border-radius:8px;padding:3px;font-size:12px}
+.jw .seg span{text-align:center;padding:6px 0;border-radius:6px;color:#71717a}.jw .seg .on{background:#fff;color:#18181b;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.jw .two{display:grid;grid-template-columns:auto 56px 1fr;gap:6px;align-items:center}
+.jw .btn{margin-top:14px;background:#18181b;color:#fff;border-radius:8px;text-align:center;padding:9px;font-weight:600}
+.jw .hl{outline:2px solid #1971c2;outline-offset:2px;border-radius:8px}
+.jw .shower{position:absolute;right:30px;top:40px;font-size:20px;letter-spacing:4px}
+.jw .phone{height:470px}.jw .cool.hl2{outline:2px solid #1971c2;outline-offset:2px}
+.jw .clock{position:absolute;top:2px;left:0;right:0;text-align:center;font-size:10px;color:#71717a}.jw .mini{font-size:11px;color:#52525b;border:1px solid #d4d4d8;border-radius:999px;padding:1px 6px;margin-left:4px}.jw .hl2{outline:2px solid #1971c2;outline-offset:2px}
+</style>
+<div class="ux-page">
+<header class="ux-head">
+<div class="ux-work">A bonus chore can be done again when its wait is over</div>
+<h1 class="ux-heading">Her phone wakes on the old screen and she presses the lock just after the time: what happens?</h1>
+</header>
+<div class="ux-tabrow"><div class="ux-tabs" role="tablist">
+<button type="button" class="ux-tab" role="tab" data-ux-tab="A" id="ux-tab-A" aria-controls="ux-panel-A" aria-selected="true" tabindex="0">A — It is done<span class="ux-tag ux-rec">Recommended</span><span class="ux-tag ux-agreed">Agreed</span></button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="B" id="ux-tab-B" aria-controls="ux-panel-B" aria-selected="false" tabindex="-1">B — The row just turns normal</button>
+</div></div>
+<section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+<div class="ux-intro">
+<h2 class="ux-name">A — It is done<span class="ux-tag ux-rec">Recommended</span><span class="ux-tag ux-agreed">Agreed</span></h2>
+<p class="ux-cost">a press on a lock gives coins, once in a while</p>
+<p class="ux-why">Recommended: she pressed it because she wanted to do it, and by now she may; one press, as for any chore</p>
+</div>
+<div class="ux-draw">
+<div class="jw"><div><div class="phone"><div class="clock">14:30</div><div class="content"><div class="hdr"><span class="t">Hemmafix</span><span class="right"><span class="pill"><span class="coin"></span>60</span><span class="av">S</span></span></div><div class="tabs"><span class="tab on">Nu 3</span><span class="tab">Imorgon 2</span><span class="tab">Ons 9</span><span class="tab">Senare 3</span></div><div class="row "><span class="tick ">✓</span><div class="body"><b style="font-weight:500">Dammsuga</b><div class="meta"><span>Vardagsrum · Idag</span><span style="display:flex;align-items:center"><span class="badge"><span class="coin"></span>20</span></span></div></div></div><div class="grp">Bonusuppgifter<span></span></div><div class="row "><span class="tick ">✓</span><div class="body"><b style="font-weight:500">Bära ut soporna</b><div class="meta"><span>Hall · Alla</span><span style="display:flex;align-items:center"><span class="badge"><span class="coin"></span>5</span></span></div></div></div><div class="row cool hl2"><span class="tick lock">🔒</span><div class="body"><b style="font-weight:500">Plocka ur diskmaskinen</b><div class="meta"><span>Kök · Klar av Erik · Igen kl 14:30</span><span style="display:flex;align-items:center"><span class="badge"><span class="coin"></span>10</span></span></div></div></div></div><div class=nav><span>Hemmet</span><span class=on>Sysslor</span><span>Jag</span></div></div><p class="cap">1. 14:30. Sara wakes her phone; for a moment it still shows the lock. She presses it.</p></div><div><div class="phone"><div class="clock">14:30</div><div class="content"><div class="hdr"><span class="t">Hemmafix</span><span class="right"><span class="pill"><span class="coin"></span>70</span><span class="av">S</span></span></div><div class="tabs"><span class="tab on">Nu 3</span><span class="tab">Imorgon 2</span><span class="tab">Ons 9</span><span class="tab">Senare 3</span></div><div class="row "><span class="tick ">✓</span><div class="body"><b style="font-weight:500">Dammsuga</b><div class="meta"><span>Vardagsrum · Idag</span><span style="display:flex;align-items:center"><span class="badge"><span class="coin"></span>20</span></span></div></div></div><div class="grp">Bonusuppgifter<span></span></div><div class="row "><span class="tick ">✓</span><div class="body"><b style="font-weight:500">Bära ut soporna</b><div class="meta"><span>Hall · Alla</span><span style="display:flex;align-items:center"><span class="badge"><span class="coin"></span>5</span></span></div></div></div><div class="row cool"><span class="tick undo">↺</span><div class="body"><b style="font-weight:500">Plocka ur diskmaskinen</b><div class="meta"><span>Kök · Klar av mig · Igen kl 15:00</span><span style="display:flex;align-items:center"><span class="badge"><span class="coin"></span>10</span></span></div></div></div></div><div class=nav><span>Hemmet</span><span class=on>Sysslor</span><span>Jag</span></div></div><p class="cap">2. It is done: the coin shower and her 10 coins, as for any chore. The row stays greyed and a new wait starts: “Igen kl 15:00”.</p></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">B — The row just turns normal</h2>
+<p class="ux-cost">she has to press twice, and the first press does nothing she can see but the row changing</p>
+</div>
+<div class="ux-draw">
+<div class="jw"><div><div class="phone"><div class="clock">14:30</div><div class="content"><div class="hdr"><span class="t">Hemmafix</span><span class="right"><span class="pill"><span class="coin"></span>60</span><span class="av">S</span></span></div><div class="tabs"><span class="tab on">Nu 3</span><span class="tab">Imorgon 2</span><span class="tab">Ons 9</span><span class="tab">Senare 3</span></div><div class="row "><span class="tick ">✓</span><div class="body"><b style="font-weight:500">Dammsuga</b><div class="meta"><span>Vardagsrum · Idag</span><span style="display:flex;align-items:center"><span class="badge"><span class="coin"></span>20</span></span></div></div></div><div class="grp">Bonusuppgifter<span></span></div><div class="row "><span class="tick ">✓</span><div class="body"><b style="font-weight:500">Bära ut soporna</b><div class="meta"><span>Hall · Alla</span><span style="display:flex;align-items:center"><span class="badge"><span class="coin"></span>5</span></span></div></div></div><div class="row cool hl2"><span class="tick lock">🔒</span><div class="body"><b style="font-weight:500">Plocka ur diskmaskinen</b><div class="meta"><span>Kök · Klar av Erik · Igen kl 14:30</span><span style="display:flex;align-items:center"><span class="badge"><span class="coin"></span>10</span></span></div></div></div></div><div class=nav><span>Hemmet</span><span class=on>Sysslor</span><span>Jag</span></div></div><p class="cap">1. 14:30. Same as A: she presses the lock on the old screen.</p></div><div><div class="phone"><div class="clock">14:30</div><div class="content"><div class="hdr"><span class="t">Hemmafix</span><span class="right"><span class="pill"><span class="coin"></span>60</span><span class="av">S</span></span></div><div class="tabs"><span class="tab on">Nu 3</span><span class="tab">Imorgon 2</span><span class="tab">Ons 9</span><span class="tab">Senare 3</span></div><div class="row "><span class="tick ">✓</span><div class="body"><b style="font-weight:500">Dammsuga</b><div class="meta"><span>Vardagsrum · Idag</span><span style="display:flex;align-items:center"><span class="badge"><span class="coin"></span>20</span></span></div></div></div><div class="grp">Bonusuppgifter<span></span></div><div class="row hl2"><span class="tick ">✓</span><div class="body"><b style="font-weight:500">Plocka ur diskmaskinen</b><div class="meta"><span>Kök · Alla</span><span style="display:flex;align-items:center"><span class="badge"><span class="coin"></span>10</span></span></div></div></div><div class="row "><span class="tick ">✓</span><div class="body"><b style="font-weight:500">Bära ut soporna</b><div class="meta"><span>Hall · Alla</span><span style="display:flex;align-items:center"><span class="badge"><span class="coin"></span>5</span></span></div></div></div></div><div class=nav><span>Hemmet</span><span class=on>Sysslor</span><span>Jag</span></div></div><p class="cap">2. Nothing is done and no message shows; the row turns normal and moves up. She presses the tick to do it.</p></div></div>
+</div>
+</section>
+</div>
+<script>
+// Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+(function(){
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'));
+  if (!tabs.length) return;
+  var row = tabs[0].parentNode, wrap = row.parentNode;
+  function selected(){ return tabs.findIndex(function(t){ return t.getAttribute('aria-selected') === 'true'; }); }
+  // A faded edge on whichever side has tabs out of view.
+  function fade(){
+    wrap.classList.toggle('ux-more-left', row.scrollLeft > 1);
+    wrap.classList.toggle('ux-more-right', row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+  }
+  // Scrolls the row alone: scrollIntoView would move the page too.
+  function reveal(tab){
+    var t = tab.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16;
+    else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16;
+    fade();
+  }
+  function select(i){
+    tabs.forEach(function(t, n){
+      t.setAttribute('aria-selected', n === i ? 'true' : 'false');
+      t.tabIndex = n === i ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i;
+    });
+    reveal(tabs[i]);
+  }
+  tabs.forEach(function(t, i){ t.addEventListener('click', function(){ select(i); }); });
+  document.addEventListener('keydown', function(e){
+    var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+    if (e.target.closest && e.target.closest('.ux-draw')) return;
+    e.preventDefault();
+    var focused = tabs.indexOf(document.activeElement) >= 0;
+    var i = (selected() + step + tabs.length) % tabs.length;
+    select(i);
+    if (focused) tabs[i].focus({preventScroll: true});
+  });
+  row.addEventListener('scroll', fade);
+  window.addEventListener('resize', fade);
+  window.addEventListener('load', function(){ reveal(tabs[selected()]); });
+  reveal(tabs[selected()]);
+})();
+</script></body></html>
