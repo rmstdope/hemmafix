@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
-import { chore, choreInstance, dailyChest, household, membership } from "@/db/schema";
+import { chore, choreInstance, dailyChest, household, lookPurchase, membership } from "@/db/schema";
 import { addDays, todayIso } from "@/lib/dates";
 import { UserError } from "@/lib/errors";
 import { DEFAULT_COINS } from "@/lib/coins";
@@ -1531,16 +1531,82 @@ describe("bonus chores", () => {
     expect(await titles(f.child)).toEqual(["För alla", "För barnet", "Vanlig"]);
   });
 
-  it("cannot be ticked off yet, and one for someone else says so", async () => {
-    await createChore(f.adult, bonus("Diska"));
+  const waitingOf = async (actor = f.adult) => (await listOpenInstances(actor, {}))[0]!.waiting;
+  /** Moves the done ticks back in time, so their wait has passed. */
+  const passTime = async (choreId: string) =>
+    db
+      .update(choreInstance)
+      .set({ completedAt: sql`${choreInstance.completedAt} - interval '2 hours'` })
+      .where(eq(choreInstance.choreId, choreId));
+
+  it("gives its coins, stays in the list as waiting and counts as a tick", async () => {
+    await createChore(f.adult, bonus("Diska", { coins: "10" }));
     const row = await only();
+    expect(row.waiting).toBeNull();
+    await completeInstance(f.child, row.id);
+
+    const [next, ...rest] = await open();
+    expect(rest).toEqual([]);
+    expect(next!.id).not.toBe(row.id);
+    expect(next).toMatchObject({ choreId: row.choreId, dueDate: null, createdAt: row.createdAt });
+    expect(next!.waiting).toMatchObject({ doneId: row.id, doneById: f.child.userId, canUndo: true });
+    const { doneAt, until } = next!.waiting!;
+    expect(until.getTime() - doneAt.getTime()).toBeGreaterThanOrEqual(3_600_000);
+    expect(until.getTime() - doneAt.getTime()).toBeLessThan(3_660_000);
+    expect(await getCoinTotal(f.child)).toBe(10);
+    expect((await listCompletedBy(f.child, f.child.userId, 7)).map((d) => [d.title, d.coins])).toEqual([["Diska", 10]]);
+    expect(await listRecentlyCompleted(f.child, { bonus: false })).toEqual([]);
+    expect((await listRecentlyCompleted(f.child)).map((d) => d.id)).toEqual([row.id]);
+  });
+
+  it("can be done by nobody while it waits, and again afterwards as a new tick", async () => {
+    await createChore(f.adult, bonus("Diska", { coins: "10" }));
+    const first = await only();
+    await completeInstance(f.child, first.id);
+    await expect(completeInstance(f.adult, first.id)).rejects.toThrow("Någon har redan bockat av den");
+    const next = (await open())[0]!;
     for (const actor of [f.adult, f.child]) {
-      await expect(completeInstance(actor, row.id)).rejects.toThrow("Bonusuppgifter kan inte bockas av ännu.");
+      await expect(completeInstance(actor, next.id)).rejects.toThrow(/^Diska kan bockas av igen (kl|imorgon) \d\d:\d\d\.$/);
     }
-    await assignChore(f.adult, row.choreId, f.child.userId);
+    expect((await waitingOf(f.adult))!.canUndo).toBe(true);
+
+    await passTime(first.choreId);
+    expect(await waitingOf()).toBeNull();
+    await completeInstance(f.adult, next.id);
+    expect((await listCompletedBy(f.adult, f.adult.userId, 7)).length).toBe(1);
+    expect((await listCompletedBy(f.child, f.child.userId, 7)).length).toBe(1);
+  });
+
+  it("given to one person can be done only by that person", async () => {
+    await createChore(f.adult, bonus("Diska", { assigneeId: f.child.userId }));
+    const row = await only();
     await expect(completeInstance(f.adult, row.id)).rejects.toThrow(/^Diska är bara för \S+\.$/);
-    expect(await only()).toMatchObject({ id: row.id, completedAt: null });
-    expect(await getCoinTotal(f.child)).toBe(0);
+    await completeInstance(f.child, row.id);
+    expect((await open())[0]).toMatchObject({ assigneeId: f.child.userId });
+  });
+
+  it("is doable again at once when its tick is undone, coins taken back", async () => {
+    await createChore(f.adult, bonus("Diska", { coins: "10" }));
+    const row = await only();
+    await completeInstance(f.adult, row.id);
+    expect((await waitingOf(f.child))!.canUndo).toBe(false);
+    await expect(uncompleteInstance(f.child, row.id)).rejects.toThrow(ForbiddenError);
+    await assignChore(f.adult, row.choreId, f.child.userId);
+    await uncompleteInstance(f.adult, row.id);
+
+    expect(await only()).toMatchObject({ id: row.id, completedAt: null, assigneeId: f.child.userId });
+    expect(await waitingOf()).toBeNull();
+    expect(await getCoinTotal(f.adult)).toBe(0);
+    expect(await listCompletedBy(f.adult, f.adult.userId, 7)).toEqual([]);
+  });
+
+  it("asks before an undo takes back coins already spent", async () => {
+    await createChore(f.adult, bonus("Diska", { coins: "100" }));
+    const row = await only();
+    await completeInstance(f.child, row.id, { offerChest: false });
+    await db.insert(lookPurchase).values({ householdId: f.child.householdId, userId: f.child.userId, kind: "frame", key: "x", price: 100 });
+    expect(await uncompleteInstance(f.adult, row.id)).toMatchObject({ kind: "asked" });
+    expect((await waitingOf())!.doneId).toBe(row.id);
   });
 
   it("is removed like any task", async () => {

@@ -265,7 +265,8 @@ export async function editChore(
 }
 
 export async function completeInstance(id: string) {
-  return actAndReport((m) => chores.completeInstance(m, id));
+  // Refreshed on a refusal too: whoever lost a race for the chore sees how it now stands.
+  return actAndReport((m) => chores.completeInstance(m, id), { refreshOnError: true });
 }
 
 export async function postponeInstance(id: string, day: string) {
