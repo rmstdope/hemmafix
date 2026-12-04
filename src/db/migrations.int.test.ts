@@ -560,3 +560,26 @@ describe("0020: private lists", () => {
     expect(await sql`select count(*)::int as n from list_lost_access`).toEqual([{ n: 0 }]);
   });
 });
+
+describe("0021: bonus chores", () => {
+  beforeEach(reset);
+
+  it("adds two nullable columns, so the previous release still adds, edits and ticks chores", async () => {
+    await migrateUpTo(sql, "0020_private_lists");
+    const [home] = await sql`insert into household (name) values ('Hemma') returning id`;
+    await sql`insert into floor (household_id, name, position) values (${home!.id}, '1', 1)`;
+    const [r] = await sql`insert into room (household_id, floor_id, name)
+      select ${home!.id}, id, 'Kök' from floor returning id`;
+
+    await migrateUpTo(sql, "0021_bonus_chores");
+
+    const [c] = await sql`insert into chore (household_id, room_id, title) values (${home!.id}, ${r!.id}, 'Diska') returning id`;
+    expect(await sql`select cooldown_unit, cooldown_interval from chore`).toEqual([{ cooldown_unit: null, cooldown_interval: null }]);
+    await sql`update chore set cooldown_unit = 'hour', cooldown_interval = 365 where id = ${c!.id}`;
+    // The previous release's edit of a bonus chore must not be refused by the database.
+    await sql`update chore set recurrence_unit = 'week', recurrence_interval = 1 where id = ${c!.id}`;
+    await expect(sql`update chore set cooldown_interval = 0 where id = ${c!.id}`).rejects.toThrow();
+    await expect(sql`update chore set cooldown_interval = 366 where id = ${c!.id}`).rejects.toThrow();
+    await expect(sql`update chore set cooldown_unit = null where id = ${c!.id}`).rejects.toThrow();
+  });
+});

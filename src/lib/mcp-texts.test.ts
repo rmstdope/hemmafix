@@ -63,6 +63,32 @@ describe("the lookup of ids", () => {
     expect(text).toContain("- Källare, Suterräng (id r2)");
   });
 
+  it("marks a bonus chore with its wait", () => {
+    const text = formatTaskLookup(
+      {
+        open: [
+          {
+            id: "i1",
+            choreId: "c1",
+            title: "Diska",
+            roomName: "Kök",
+            floorName: null,
+            assigneeName: null,
+            dueDate: null,
+            recurrence: null,
+            cooldown: { unit: "hour", interval: 1 },
+            coins: 10,
+          },
+        ],
+        rooms: [],
+        members: [],
+        recentlyDone: [],
+      },
+      "2026-11-15",
+    );
+    expect(text).toContain("inget datum, Bonus, kan göras igen efter 1 timme, 10 mynt");
+  });
+
   it("shows ids for open tasks, rooms, family and recent ticks, marking the latest tick", () => {
     const text = formatTaskLookup(
       {

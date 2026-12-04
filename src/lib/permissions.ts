@@ -22,6 +22,7 @@ const ADULTS_ONLY = new Set<Action>([
   "task:delete",
   "task:uncomplete-others",
   "task:tick-early",
+  "task:see-others-bonus",
   "history:view-anyone",
   "reward:manage",
   "reward:give",
@@ -50,6 +51,8 @@ export type Action =
   /** Tick a repeating chore before its day, for no coins. */
   | "task:tick-early"
   | "task:view"
+  /** See a bonus chore that is for someone else. */
+  | "task:see-others-bonus"
   | "history:view-own"
   | "history:view-anyone"
   /** Add, change and remove the rewards the family can buy with coins. */
@@ -90,6 +93,9 @@ export class ForbiddenError extends UserError {
 export function assertCan(actor: { role: Role }, action: Action): void {
   if (!can(actor.role, action)) throw new ForbiddenError();
 }
+
+/** A bonus chore is for everyone (no assignee) or for one person, adults included. */
+export const mayDoBonus = (userId: string, assigneeId: string | null) => assigneeId === null || assigneeId === userId;
 
 /** What decides who sees a list and what they may do with it. */
 export type ListAccess = { isPrivate: boolean; creatorId: string | null; sharedWith: readonly string[] };

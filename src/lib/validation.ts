@@ -2,6 +2,7 @@ import { z } from "zod";
 import { EVENT_ID } from "./calendar";
 import { findTemplate } from "./chore-templates";
 import { DEFAULT_COINS, MAX_COINS } from "./coins";
+import { COOLDOWN_UNITS, type Cooldown } from "./cooldown";
 import { endsBeforeStart } from "./event-form";
 import { MAX_REPEAT, PRESETS, REPEAT_UNITS, WEEKDAYS } from "./event-repeat";
 import { SCOPES } from "./event-writes";
@@ -41,16 +42,39 @@ const optionalDate = z
   .nullish()
   .transform((v) => (v ? v : null));
 
+const intervalInput = z.coerce
+  .number({ error: "Ange hur ofta" })
+  .int("Ange ett heltal")
+  .min(1, "Minst 1")
+  .max(MAX_INTERVAL, `Högst ${MAX_INTERVAL}`)
+  .optional();
+
+/** One task's own choices: it may also be a bonus chore, which a routine's tasks may not. */
+const bonusFields = {
+  waitInterval: intervalInput,
+  waitUnit: z.enum(COOLDOWN_UNITS, { error: "Välj minuter, timmar eller dagar" }).optional(),
+};
+const TASK_KINDS = ["recurring", "once", "bonus"] as const;
+const taskKind = z.enum(TASK_KINDS, { error: "Välj återkommande eller en gång" });
+
+/** The wait of a bonus chore, null for any other kind. */
+function resolveCooldown(
+  v: { kind: (typeof TASK_KINDS)[number]; waitInterval?: number; waitUnit?: Cooldown["unit"] },
+  ctx: z.RefinementCtx,
+): Cooldown | null {
+  if (v.kind !== "bonus") return null;
+  if (v.waitInterval === undefined || v.waitUnit === undefined) {
+    ctx.addIssue({ code: "custom", message: "Ange hur ofta" });
+    return z.NEVER;
+  }
+  return { unit: v.waitUnit, interval: v.waitInterval };
+}
+
 /** What a new task, or a whole routine added at once, shares: where, how often, when, for whom. */
 const cadenceFields = {
   roomId: z.uuid({ error: "Välj ett rum" }),
   kind: z.enum(["recurring", "once"], { error: "Välj återkommande eller en gång" }).default("recurring"),
-  interval: z.coerce
-    .number({ error: "Ange hur ofta" })
-    .int("Ange ett heltal")
-    .min(1, "Minst 1")
-    .max(MAX_INTERVAL, `Högst ${MAX_INTERVAL}`)
-    .optional(),
+  interval: intervalInput,
   unit: z.enum(RECURRENCE_UNITS, { error: "Välj dag, vecka eller månad" }).optional(),
   startDate: optionalDate,
   dueDate: optionalDate,
@@ -88,12 +112,16 @@ export const createChoreInput = z
       .transform((v) => v || null)
       .refine((v) => v === null || findTemplate(v) !== undefined, "Okänd fördefinierad uppgift"),
     ...cadenceFields,
-    kind: cadenceFields.kind.unwrap().default("once"),
+    kind: taskKind.default("once"),
+    ...bonusFields,
     coins: optionalCoins,
   })
   .transform((v, ctx) => {
-    const { recurrence, firstDueDate } = resolveCadence(v, ctx);
+    const cooldown = resolveCooldown(v, ctx);
+    // A bonus chore has no date and no recurrence, whatever else the form sent.
+    const { recurrence, firstDueDate } = v.kind === "bonus" ? { recurrence: null, firstDueDate: null } : resolveCadence({ ...v, kind: v.kind }, ctx);
     return {
+      cooldown,
       title: v.title,
       templateKey: v.templateKey,
       roomId: v.roomId,
@@ -125,14 +153,10 @@ export const editChoreInput = z
   .object({
     title: choreTitle,
     roomId: z.uuid({ error: "Välj ett rum" }),
-    kind: z.enum(["recurring", "once"], { error: "Välj återkommande eller en gång" }).default("recurring"),
-    interval: z.coerce
-      .number({ error: "Ange hur ofta" })
-      .int("Ange ett heltal")
-      .min(1, "Minst 1")
-      .max(MAX_INTERVAL, `Högst ${MAX_INTERVAL}`)
-      .optional(),
+    kind: taskKind.default("recurring"),
+    interval: intervalInput,
     unit: z.enum(RECURRENCE_UNITS, { error: "Välj dag, vecka eller månad" }).optional(),
+    ...bonusFields,
     dueDate: optionalDate,
     /** Undefined leaves the task's amount as it is. */
     coins: optionalCoins,
@@ -146,7 +170,9 @@ export const editChoreInput = z
       }
       recurrence = { unit: v.unit, interval: v.interval };
     }
-    return { title: v.title, roomId: v.roomId, recurrence, dueDate: v.dueDate, coins: v.coins };
+    const cooldown = resolveCooldown(v, ctx);
+    const dueDate = cooldown ? null : v.dueDate;
+    return { title: v.title, roomId: v.roomId, recurrence, cooldown, dueDate, coins: v.coins };
   });
 export type EditChoreInput = z.infer<typeof editChoreInput>;
 

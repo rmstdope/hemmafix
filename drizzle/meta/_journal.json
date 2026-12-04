@@ -148,6 +148,13 @@
       "when": 1795865296416,
       "tag": "0020_private_lists",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796388061148,
+      "tag": "0021_bonus_chores",
+      "breakpoints": true
     }
   ]
 }

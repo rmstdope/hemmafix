@@ -17,6 +17,8 @@ import { Modal } from "@/components/modal";
 import { undoDebtText, undoDebtTitle, type UndoDebt } from "@/lib/debt";
 import { joinNames } from "@/lib/high-fives";
 import { DEFAULT_COINS } from "@/lib/coins";
+import { BONUS_NOT_YET, bonusAssignedNotice, bonusOnlyForMessage } from "@/lib/cooldown";
+import { mayDoBonus } from "@/lib/permissions";
 import { formatDue } from "@/lib/dates";
 import { earlyDetail, isNotYetDue, lockedDetail, lockedLabel, lockedMessage } from "@/lib/early-tick";
 import { roomLabel } from "@/lib/floors";
@@ -88,8 +90,12 @@ export function ChoreItem({
   const locked = notYet && !canManage;
   const noCoinsYet = notYet && canManage;
   const due = completed || notYet || !showDue ? null : formatDue(t.dueDate, today);
-  const firstName = (id: string | null) =>
-    id === currentUserId ? "Jag" : (members.find((m) => m.id === id)?.name.split(" ")[0] ?? "");
+  const realFirstName = (id: string | null) => members.find((m) => m.id === id)?.name.split(" ")[0] ?? "";
+  const firstName = (id: string | null) => (id === currentUserId ? "Jag" : realFirstName(id));
+  // A bonus chore has no date; it says who it is for, by name even to that person.
+  const bonus = !completed && t.cooldown !== null;
+  const othersBonus = bonus && !mayDoBonus(currentUserId, assigneeId);
+  const onlyForText = othersBonus ? bonusOnlyForMessage(t.title, realFirstName(assigneeId)) : "";
 
   const run = (
     fn: () => Promise<ActionState<CompleteReport | UndoReport>>,
@@ -131,7 +137,7 @@ export function ChoreItem({
   if (hidden) return null;
 
   return (
-    <li className={cn("rounded-xl border bg-card transition-opacity", pending && "opacity-60")}>
+    <li className={cn("rounded-xl border bg-card transition-opacity", othersBonus && "bg-muted", pending && "opacity-60")}>
       <div className="flex items-start gap-3 px-3 py-2">
         {completed ? (
           canUndo ? (
@@ -151,15 +157,15 @@ export function ChoreItem({
               <Check className="size-4" />
             </span>
           )
-        ) : locked ? (
+        ) : locked || othersBonus ? (
           <Button
             variant="outline"
             size="icon-lg"
             className="size-11 shrink-0 rounded-full border-dashed bg-muted/40 text-muted-foreground"
             // Not `disabled`: the circle stays reachable by keyboard and a screen reader, and explains itself when pressed.
             aria-disabled
-            aria-label={lockedLabel(t.title, t.dueDate!, today)}
-            onClick={() => toast(lockedMessage(t.title, t.dueDate!, today))}
+            aria-label={othersBonus ? onlyForText : lockedLabel(t.title, t.dueDate!, today)}
+            onClick={() => toast(othersBonus ? onlyForText : lockedMessage(t.title, t.dueDate!, today))}
           >
             <Lock />
           </Button>
@@ -170,7 +176,10 @@ export function ChoreItem({
             className="tick-box size-11 shrink-0 rounded-full"
             aria-label={`${t.title}: markera som klar`}
             onClick={(e) =>
-              run(
+              bonus
+                ? // Doing a bonus chore is not built yet (the server refuses too).
+                  toast(BONUS_NOT_YET)
+                : run(
                 () => completeInstance(t.id),
                 () => setHidden(true),
                 undefined,
@@ -186,8 +195,9 @@ export function ChoreItem({
         <TaskRowBody
           title={t.title}
           struck={completed}
+          muted={othersBonus}
           coins={t.coins}
-          faded={completed || noCoinsYet}
+          faded={completed || noCoinsYet || othersBonus}
           details={
             <>
               {t.roomName && <span>{roomLabel(t.roomName, t.floorName, showFloors)}</span>}
@@ -209,7 +219,15 @@ export function ChoreItem({
                   <span>Klar av {t.completedById === currentUserId ? "mig" : t.completedByName.split(" ")[0]}</span>
                 </>
               )}
-              {!completed && assigneeId && (
+              {bonus && (
+                <>
+                  {t.roomName && <span aria-hidden> · </span>}
+                  <span>
+                    {othersBonus ? `Bara för ${realFirstName(assigneeId)}` : assigneeId ? realFirstName(assigneeId) : "Alla"}
+                  </span>
+                </>
+              )}
+              {!completed && !bonus && assigneeId && (
                 <>
                   {(t.roomName || due) && <span aria-hidden> · </span>}
                   <span>{firstName(assigneeId)}</span>
@@ -298,17 +316,21 @@ export function ChoreItem({
             <span className="whitespace-nowrap">Vem gör den?</span>
             <select
               aria-label={`${t.title}: vem gör den?`}
-              value={(scope === "all" ? seriesId : assigneeId) ?? ""}
+              value={(bonus || scope === "all" ? seriesId : assigneeId) ?? ""}
               onChange={(e) => {
                 const next = e.target.value || null;
-                if (scope === "all") {
+                if (bonus || scope === "all") {
                   run(
                     () => assignChore(t.choreId, next),
                     () => {
                       setOptimisticSeries(next);
                       setOptimisticAssignee(next);
                     },
-                    next ? `${firstName(next)} gör "${t.title}" alla gånger` : `Ingen har "${t.title}" alla gånger`,
+                    bonus
+                      ? bonusAssignedNotice(t.title, next && realFirstName(next))
+                      : next
+                        ? `${firstName(next)} gör "${t.title}" alla gånger`
+                        : `Ingen har "${t.title}" alla gånger`,
                   );
                 } else {
                   run(() => assignInstance(t.id, next), () => setOptimisticAssignee(next));
@@ -316,10 +338,10 @@ export function ChoreItem({
               }}
               className={cn(selectClass, "min-w-0 max-w-60 flex-1")}
             >
-              <option value="">Ingen</option>
+              <option value="">{bonus ? "Alla" : "Ingen"}</option>
               {members.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {firstName(m.id)}
+                  {bonus ? realFirstName(m.id) : firstName(m.id)}
                 </option>
               ))}
             </select>

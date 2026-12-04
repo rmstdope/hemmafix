@@ -1,13 +1,14 @@
 import "server-only";
 import { cache } from "react";
 import { z } from "zod";
-import { aliasedTable, and, asc, desc, eq, gt, gte, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
+import { aliasedTable, and, asc, desc, eq, gt, gte, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { chore, choreInstance, dailyChest, floor, highFive, household, lookPurchase, membership, rewardPurchase, room, user } from "@/db/schema";
 import type { UndoDebt } from "@/lib/debt";
+import { BONUS_NOT_YET, bonusOnlyForMessage, type Cooldown } from "@/lib/cooldown";
 import { addDays, HOME_TIME_ZONE, todayIso } from "@/lib/dates";
 import { UserError } from "@/lib/errors";
-import { assertCan, can, type Role } from "@/lib/permissions";
+import { assertCan, can, mayDoBonus, type Role } from "@/lib/permissions";
 import { earlyDoneMessage, isNotYetDue, lockedMessage } from "@/lib/early-tick";
 import { firstPostponeDay } from "@/lib/postpone";
 import { SAVE_FAILED } from "@/lib/routine-texts";
@@ -24,6 +25,7 @@ import {
   type CreateChoreInput,
   editChoreInput,
   flag,
+  INVALID_INPUT,
   instanceId as instanceIdInput,
   memberId as memberIdInput,
   postponeInput,
@@ -78,6 +80,9 @@ export async function assertMember(tx: Tx | typeof db, householdId: string, user
 const recurrenceOf = (c: { recurrenceUnit: Recurrence["unit"] | null; recurrenceInterval: number | null }) =>
   c.recurrenceUnit && c.recurrenceInterval ? { unit: c.recurrenceUnit, interval: c.recurrenceInterval } : null;
 
+const cooldownOf = (c: { cooldownUnit: Cooldown["unit"] | null; cooldownInterval: number | null }): Cooldown | null =>
+  c.cooldownUnit && c.cooldownInterval ? { unit: c.cooldownUnit, interval: c.cooldownInterval } : null;
+
 // ---------------------------------------------------------------------------
 // Creating, assigning and deleting tasks (adults)
 // ---------------------------------------------------------------------------
@@ -98,6 +103,8 @@ export async function insertChore(
   actor: Actor,
   input: Pick<CreateChoreInput, "title" | "roomId" | "recurrence" | "firstDueDate" | "assigneeId" | "coins"> & {
     templateKey: string | null;
+    /** Set for a bonus chore. */
+    cooldown?: Cooldown | null;
     /** When several tasks are added in one transaction, an increasing time keeps their order on the list. */
     createdAt?: Date;
   },
@@ -111,6 +118,8 @@ export async function insertChore(
       templateKey: input.templateKey,
       recurrenceUnit: input.recurrence?.unit ?? null,
       recurrenceInterval: input.recurrence?.interval ?? null,
+      cooldownUnit: input.cooldown?.unit ?? null,
+      cooldownInterval: input.cooldown?.interval ?? null,
       assigneeId: input.assigneeId,
       coins: input.coins,
       createdById: actor.userId,
@@ -154,7 +163,12 @@ export async function editChore(actor: Actor, openInstanceId: string, raw: unkno
   await db.transaction(async (tx) => {
     // Lock the instance and its task, so a tick or another edit takes turns with this one.
     const [current] = await tx
-      .select({ choreId: chore.id, templateKey: chore.templateKey, completedAt: choreInstance.completedAt })
+      .select({
+        choreId: chore.id,
+        templateKey: chore.templateKey,
+        completedAt: choreInstance.completedAt,
+        cooldownInterval: chore.cooldownInterval,
+      })
       .from(choreInstance)
       .innerJoin(chore, eq(chore.id, choreInstance.choreId))
       .where(
@@ -167,6 +181,11 @@ export async function editChore(actor: Actor, openInstanceId: string, raw: unkno
       .for("update");
     if (!current) throw new UserError("Uppgiften finns inte längre");
     if (current.completedAt) throw new UserError("Någon har bockat av den under tiden. Öppna den igen och ändra.");
+    // A task is never turned into a bonus chore, or back. The app cannot ask for it; Claude can.
+    const isBonus = current.cooldownInterval !== null;
+    if (isBonus !== (input.cooldown !== null)) {
+      throw new UserError(isBonus ? "En bonusuppgift kan bara ändras i appen." : INVALID_INPUT);
+    }
     const target = current.choreId;
     const [r] = await tx
       .select({ id: room.id })
@@ -184,6 +203,8 @@ export async function editChore(actor: Actor, openInstanceId: string, raw: unkno
         roomId: input.roomId,
         recurrenceUnit: input.recurrence?.unit ?? null,
         recurrenceInterval: input.recurrence?.interval ?? null,
+        cooldownUnit: input.cooldown?.unit ?? null,
+        cooldownInterval: input.cooldown?.interval ?? null,
         templateKey: template && template.title === input.title ? current.templateKey : null,
         // No amount given (Claude leaving it out): the task keeps what it gives.
         ...(input.coins !== undefined && { coins: input.coins }),
@@ -208,12 +229,20 @@ export async function assignInstance(actor: Actor, id: string, assigneeId: strin
   assertCan(actor, "task:assign");
   const who = assigneeIdInput.parse(assigneeId);
   await assertMember(db, actor.householdId, who);
+  const target = instanceIdInput.parse(id);
+  const [bonus] = await db
+    .select({ id: choreInstance.id })
+    .from(choreInstance)
+    .innerJoin(chore, eq(chore.id, choreInstance.choreId))
+    .where(and(eq(choreInstance.id, target), eq(choreInstance.householdId, actor.householdId), isNotNull(chore.cooldownInterval)));
+  // Who a bonus chore is for belongs to the chore itself (assignChore).
+  if (bonus) throw new UserError("En bonusuppgift tilldelas för alla gånger.");
   const updated = await db
     .update(choreInstance)
     .set({ assigneeId: who })
     .where(
       and(
-        eq(choreInstance.id, instanceIdInput.parse(id)),
+        eq(choreInstance.id, target),
         eq(choreInstance.householdId, actor.householdId),
         isNull(choreInstance.completedAt),
       ),
@@ -382,6 +411,8 @@ export async function completeInstance(
         roomId: chore.roomId,
         coins: chore.coins,
         dueDate: choreInstance.dueDate,
+        assigneeId: choreInstance.assigneeId,
+        cooldownInterval: chore.cooldownInterval,
       })
       .from(choreInstance)
       .innerJoin(chore, eq(chore.id, choreInstance.choreId))
@@ -389,6 +420,14 @@ export async function completeInstance(
       .for("update");
     if (!row || row.archivedAt) throw new UserError("Uppgiften finns inte längre");
     if (row.completedAt) throw new UserError("Någon har redan bockat av den");
+
+    if (row.cooldownInterval !== null) {
+      if (!mayDoBonus(actor.userId, row.assigneeId)) {
+        const [who] = await tx.select({ name: user.name }).from(user).where(eq(user.id, row.assigneeId!));
+        throw new UserError(bonusOnlyForMessage(row.title, (who?.name ?? "").split(" ")[0] ?? ""));
+      }
+      throw new UserError(BONUS_NOT_YET);
+    }
 
     // Only if still open: correct even without the lock above, which just makes the loser
     // of a race wait for a clean answer.
@@ -615,6 +654,8 @@ export type InstanceView = {
   assigneeId: string | null;
   seriesAssigneeId: string | null;
   recurrence: Recurrence | null;
+  /** The wait of a bonus chore; null for any other task. */
+  cooldown: Cooldown | null;
   completedAt: Date | null;
   completedById: string | null;
   completedByName: string | null;
@@ -649,6 +690,8 @@ const instanceColumns = {
   seriesAssigneeId: chore.assigneeId,
   recurrenceUnit: chore.recurrenceUnit,
   recurrenceInterval: chore.recurrenceInterval,
+  cooldownUnit: chore.cooldownUnit,
+  cooldownInterval: chore.cooldownInterval,
   completedAt: choreInstance.completedAt,
   completedById: choreInstance.completedById,
   completedByName: completer.name,
@@ -658,11 +701,14 @@ const instanceColumns = {
 type Row = { [K in keyof typeof instanceColumns]: unknown } & {
   recurrenceUnit: Recurrence["unit"] | null;
   recurrenceInterval: number | null;
+  cooldownUnit: Cooldown["unit"] | null;
+  cooldownInterval: number | null;
 };
 
-function toView({ recurrenceUnit, recurrenceInterval, ...rest }: Row & { isLatestTick?: boolean }): InstanceView {
+function toView({ recurrenceUnit, recurrenceInterval, cooldownUnit, cooldownInterval, ...rest }: Row & { isLatestTick?: boolean }): InstanceView {
   return {
-    ...(rest as Omit<InstanceView, "recurrence" | "isLatestTick">),
+    ...(rest as Omit<InstanceView, "recurrence" | "cooldown" | "isLatestTick">),
+    cooldown: cooldownOf({ cooldownUnit, cooldownInterval }),
     recurrence: recurrenceOf({ recurrenceUnit, recurrenceInterval }),
     isLatestTick: rest.isLatestTick ?? false,
   };
@@ -699,6 +745,10 @@ export async function listOpenInstances(actor: Actor, filter: BoardFilter): Prom
       filter.roomId ? eq(chore.roomId, filter.roomId) : undefined,
       filter.floorId ? eq(room.floorId, filter.floorId) : undefined,
       who,
+      // A bonus chore for someone else is shown to adults only.
+      can(actor.role, "task:see-others-bonus")
+        ? undefined
+        : or(isNull(chore.cooldownInterval), isNull(choreInstance.assigneeId), eq(choreInstance.assigneeId, actor.userId)),
     ),
   );
   // Ordered here and not in the query: the browser sorts with the same function after a move.

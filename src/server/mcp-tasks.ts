@@ -124,6 +124,7 @@ export function registerTaskTools(server: McpServer, userId: string): void {
               assigneeName: i.assigneeId ? (names.get(i.assigneeId) ?? null) : null,
               dueDate: i.dueDate,
               recurrence: i.recurrence,
+              cooldown: i.cooldown,
               coins: i.coins ?? DEFAULT_COINS,
             })),
             rooms: rooms.map((r) => ({ id: r.id, name: r.name, floorName: floorNames.get(r.floorId) ?? null })),

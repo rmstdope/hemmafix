@@ -17,6 +17,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { COOLDOWN_UNITS } from "@/lib/cooldown";
 import { ROLES } from "@/lib/permissions";
 import { MAX_INTERVAL, RECURRENCE_UNITS } from "@/lib/recurrence";
 
@@ -393,6 +394,8 @@ export const room = pgTable(
 
 export const recurrenceUnit = pgEnum("recurrence_unit", RECURRENCE_UNITS);
 
+export const cooldownUnit = pgEnum("cooldown_unit", COOLDOWN_UNITS);
+
 /**
  * A task: what to do, in which room, and whether it recurs. Each time it is to be done is a
  * `chore_instance`. Deleting a task archives it, so what people did stays in the history.
@@ -412,6 +415,9 @@ export const chore = pgTable(
     /** Both null for a one-off task. */
     recurrenceUnit: recurrenceUnit("recurrence_unit"),
     recurrenceInterval: integer("recurrence_interval"),
+    /** The wait of a bonus chore (src/lib/cooldown.ts); both null for any other task. */
+    cooldownUnit: cooldownUnit("cooldown_unit"),
+    cooldownInterval: integer("cooldown_interval"),
     /** Who does it every time; copied to each new instance. */
     assigneeId: text("assignee_id").references(() => user.id, { onDelete: "set null" }),
     createdById: text("created_by_id").references(() => user.id, { onDelete: "set null" }),
@@ -426,6 +432,10 @@ export const chore = pgTable(
     check(
       "chore_recurrence_check",
       sql`(${t.recurrenceUnit} is null and ${t.recurrenceInterval} is null) or (${t.recurrenceUnit} is not null and ${t.recurrenceInterval} between 1 and ${sql.raw(String(MAX_INTERVAL))})`,
+    ),
+    check(
+      "chore_cooldown_check",
+      sql`(${t.cooldownUnit} is null and ${t.cooldownInterval} is null) or (${t.cooldownUnit} is not null and ${t.cooldownInterval} is not null and ${t.cooldownInterval} between 1 and ${sql.raw(String(MAX_INTERVAL))})`,
     ),
     foreignKey({
       name: "chore_room_same_household_fk",

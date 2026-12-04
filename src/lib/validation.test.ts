@@ -15,6 +15,7 @@ describe("createChoreInput", () => {
   it("trims the title and keeps a recurring task's interval", () => {
     const parsed = createChoreInput.parse({ title: "  Dammsuga ", roomId: ROOM, kind: "recurring", interval: "1", unit: "week" });
     expect(parsed).toEqual({
+      cooldown: null,
       title: "Dammsuga",
       templateKey: null,
       roomId: ROOM,
@@ -201,5 +202,37 @@ describe("coins on a task", () => {
   it("checks a routine task's amount the same way", () => {
     expect(coinsInput.parse(60)).toBe(60);
     expect(coinsInput.safeParse(101).success).toBe(false);
+  });
+});
+
+describe("a bonus chore", () => {
+  const roomId = "6f1d3b8e-4a53-4f4e-9d57-1a2b3c4d5e6f";
+  const input = { title: "Diska", roomId, kind: "bonus", waitInterval: "1", waitUnit: "hour" };
+
+  it("has a wait and no date or recurrence", () => {
+    const parsed = createChoreInput.parse({ ...input, dueDate: "2030-01-01", startDate: "2030-01-01" });
+    expect(parsed).toMatchObject({ cooldown: { unit: "hour", interval: 1 }, recurrence: null, firstDueDate: null });
+    expect(editChoreInput.parse({ ...input, dueDate: "2030-01-01" })).toMatchObject({
+      cooldown: { unit: "hour", interval: 1 },
+      recurrence: null,
+      dueDate: null,
+    });
+  });
+
+  it("checks the number as for how often a task recurs", () => {
+    for (const waitInterval of ["", "0", "366", "1.5"]) {
+      expect(createChoreInput.safeParse({ ...input, waitInterval }).success).toBe(false);
+      expect(editChoreInput.safeParse({ ...input, waitInterval }).success).toBe(false);
+    }
+    expect(createChoreInput.safeParse({ ...input, waitInterval: "365" }).success).toBe(true);
+    expect(createChoreInput.safeParse({ ...input, waitUnit: "week" }).success).toBe(false);
+  });
+
+  it("gives other tasks no wait", () => {
+    expect(createChoreInput.parse({ title: "Diska", roomId, waitInterval: "1", waitUnit: "hour" }).cooldown).toBeNull();
+  });
+
+  it("cannot be a routine's cadence", () => {
+    expect(addRoutineInput.safeParse({ ...input, routineId: roomId }).success).toBe(false);
   });
 });
