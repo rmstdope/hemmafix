@@ -228,6 +228,16 @@ describe("a bonus chore", () => {
     expect(createChoreInput.safeParse({ ...input, waitUnit: "week" }).success).toBe(false);
   });
 
+  it("asks how often when a number field is emptied", () => {
+    const recurring = { title: "Diska", roomId, kind: "recurring", interval: "", unit: "week" };
+    for (const fields of [{ ...input, waitInterval: "" }, recurring]) {
+      for (const schema of [createChoreInput, editChoreInput]) {
+        expect(schema.safeParse(fields).error?.issues[0]?.message).toBe("Ange hur ofta");
+      }
+    }
+    expect(addRoutineInput.safeParse({ ...recurring, routineId: roomId }).error?.issues[0]?.message).toBe("Ange hur ofta");
+  });
+
   it("gives other tasks no wait", () => {
     expect(createChoreInput.parse({ title: "Diska", roomId, waitInterval: "1", waitUnit: "hour" }).cooldown).toBeNull();
   });

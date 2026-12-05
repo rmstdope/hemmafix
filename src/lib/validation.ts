@@ -42,12 +42,16 @@ const optionalDate = z
   .nullish()
   .transform((v) => (v ? v : null));
 
-const intervalInput = z.coerce
-  .number({ error: "Ange hur ofta" })
-  .int("Ange ett heltal")
-  .min(1, "Minst 1")
-  .max(MAX_INTERVAL, `Högst ${MAX_INTERVAL}`)
-  .optional();
+/** An emptied field is no number, not 0: undefined, which is answered with "Ange hur ofta". */
+const intervalInput = z.preprocess(
+  (v) => (v === "" ? undefined : v),
+  z.coerce
+    .number({ error: "Ange hur ofta" })
+    .int("Ange ett heltal")
+    .min(1, "Minst 1")
+    .max(MAX_INTERVAL, `Högst ${MAX_INTERVAL}`)
+    .optional(),
+);
 
 /** One task's own choices: it may also be a bonus chore, which a routine's tasks may not. */
 const bonusFields = {
