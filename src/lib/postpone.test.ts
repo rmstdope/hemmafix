@@ -41,12 +41,12 @@ describe("the messages", () => {
   it("name the chore and the day with weekday, day and short month", () => {
     expect(formatShortDay("2026-11-26")).toBe("tor 26 nov");
     expect(formatShortDay("2026-12-01")).toBe("tis 1 dec");
-    expect(movedText("Dammsuga hallen", "2026-11-28", today)).toBe('"Dammsuga hallen" flyttad till lör 28 nov');
-    expect(restoredText("Dammsuga hallen", "2026-11-24")).toBe('"Dammsuga hallen" är tillbaka på tis 24 nov');
+    expect(movedText("Dammsuga hallen", "2026-11-28", today)).toBe('”Dammsuga hallen” flyttad till lör 28 nov');
+    expect(restoredText("Dammsuga hallen", "2026-11-24")).toBe('”Dammsuga hallen” är tillbaka på tis 24 nov');
   });
 
   it("say idag for a move to today", () => {
-    expect(movedText("Dammsuga hallen", today, today)).toBe('"Dammsuga hallen" flyttad till idag');
+    expect(movedText("Dammsuga hallen", today, today)).toBe('”Dammsuga hallen” flyttad till idag');
   });
 });
 

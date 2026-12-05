@@ -85,7 +85,7 @@ test("an adult adds, gives away, changes and removes a bonus chore", async ({ pa
   await form.getByRole("button", { name: "Avbryt" }).click();
 
   await mine.getByRole("button", { name: "Ta bort uppgiften" }).click();
-  await expect(page.getByText('"Plocka ur diskmaskinen" togs bort')).toBeVisible();
+  await expect(page.getByText('”Plocka ur diskmaskinen” togs bort')).toBeVisible();
   await expect(heading(page)).toHaveCount(0);
 
   await childContext.close();
