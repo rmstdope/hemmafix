@@ -412,7 +412,8 @@ function Days({
           </ul>
         </section>
       ))}
-      <p className="on-sky-muted mt-5 text-center text-sm text-muted-foreground">Visar de närmaste 14 dagarna.</p>
+      {/* On a phone the room below lets the page scroll the last card clear of the note and the +. */}
+      <p className="on-sky-muted mt-5 text-center text-sm text-muted-foreground max-sm:pb-12">Visar de närmaste 14 dagarna.</p>
     </>
   );
 }
