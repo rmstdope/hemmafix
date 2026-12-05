@@ -1,0 +1,1 @@
+ALTER TABLE "chore_instance" ADD COLUMN "done_for_good" boolean DEFAULT false NOT NULL;
