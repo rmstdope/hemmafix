@@ -483,6 +483,11 @@ export const choreInstance = pgTable(
      * Null for open instances and for every tick made before streaks existed, which count for no day.
      */
     tickedOn: date("ticked_on", { mode: "string" }),
+    /**
+     * Set on a bonus chore's earlier ticks when a later one is undone: they stay done, however
+     * long the chore's wait has become since.
+     */
+    doneForGood: boolean("done_for_good").notNull().default(false),
     ...timestamps,
   },
   (t) => [
