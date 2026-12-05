@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { againWhen, availableAt, bonusWaitingMessage, cooldownUnitWord, formatCooldown, splitBonus } from "./cooldown";
+import { againWhen, availableAt, bonusWaitingMessage, cooldownUnitWord, formatCooldown, splitBonus, endWaits, nextWaitEnd } from "./cooldown";
 
 describe("the words of a wait", () => {
   it("has one and many of each unit", () => {
@@ -68,5 +68,22 @@ describe("when a bonus chore can be done again", () => {
     expect(againWhen(new Date("2026-12-05T06:00:00Z"), today)).toBe("imorgon 07:00");
     expect(againWhen(new Date("2026-12-10T06:00:00Z"), today)).toBe("tor 07:00");
     expect(bonusWaitingMessage("Diska", "kl 14:30")).toBe("Diska kan bockas av igen kl 14:30.");
+  });
+});
+
+describe("when a wait ends on an open screen", () => {
+  const at = (time: string) => ({ until: new Date(`2026-12-04T${time}:00Z`) });
+  const items = [{ id: "a", waiting: at("13:00") }, { id: "b", waiting: at("14:00") }, { id: "c", waiting: null }];
+  const ms = (time: string) => at(time).until.getTime();
+
+  it("is no longer waiting from the minute shown, and the others still are", () => {
+    expect(endWaits(items, ms("13:00") - 1)).toEqual(items);
+    expect(endWaits(items, ms("13:00")).map((i) => i.waiting)).toEqual([null, at("14:00"), null]);
+  });
+
+  it("tells the first end still to come", () => {
+    expect(nextWaitEnd(items, ms("12:00"))).toBe(ms("13:00"));
+    expect(nextWaitEnd(items, ms("13:00"))).toBe(ms("14:00"));
+    expect(nextWaitEnd(items, ms("14:00"))).toBeNull();
   });
 });

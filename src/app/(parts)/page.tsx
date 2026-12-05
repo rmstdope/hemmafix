@@ -93,6 +93,7 @@ async function Board({ searchParams }: { searchParams: PageProps<"/">["searchPar
       <OpenBoard
         open={open}
         today={today}
+        now={new Date().toISOString()}
         filtered={filtered}
         initialTab={parseTab(first(params.flik))}
         underTabs={<FilterChips {...filterProps} />}

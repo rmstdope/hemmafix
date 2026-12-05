@@ -282,7 +282,8 @@ export async function openChest(id: string) {
 }
 
 export async function uncompleteInstance(id: string, confirmDebt = false) {
-  return actAndReport((m) => chores.uncompleteInstance(m, id, { confirmDebt }));
+  // Refreshed on a refusal too: a screen that still offers ↺ after a wait ended catches up.
+  return actAndReport((m) => chores.uncompleteInstance(m, id, { confirmDebt }), { refreshOnError: true });
 }
 
 export async function assignInstance(id: string, assigneeId: string | null) {

@@ -541,6 +541,7 @@ export async function uncompleteInstance(
         coins: choreInstance.coins,
         archivedAt: chore.archivedAt,
         seriesAssigneeId: chore.assigneeId,
+        cooldownUnit: chore.cooldownUnit,
         cooldownInterval: chore.cooldownInterval,
       })
       .from(choreInstance)
@@ -564,7 +565,8 @@ export async function uncompleteInstance(
         ),
       )
       .limit(1);
-    if (later) throw new UserError("Bara den senaste avbockningen kan ångras");
+    // A bonus chore's tick can be undone only while it is still waiting; then it is done for good.
+    if (later || waitIsOver(row, row.completedAt)) throw new UserError("Bara den senaste avbockningen kan ångras");
 
     // Taking the tick's coins back may leave the person below zero, when they spent them. They are
     // asked first; once confirmed the undo always goes ahead (nothing bought is taken away).
@@ -824,6 +826,12 @@ function latestTicks(ex: Pick<typeof db, "selectDistinctOn">, householdId: strin
     .orderBy(choreInstance.choreId, desc(choreInstance.completedAt));
 }
 
+/** Whether this is a bonus chore whose wait since a tick at `doneAt` has passed. */
+function waitIsOver(row: Parameters<typeof cooldownOf>[0], doneAt: Date) {
+  const cooldown = cooldownOf(row);
+  return cooldown !== null && availableAt(doneAt, cooldown) <= new Date();
+}
+
 /** Marks the bonus chores whose wait since their latest tick has not passed. */
 async function withWaiting(actor: Actor, views: InstanceView[]): Promise<InstanceView[]> {
   const bonus = views.filter((v) => v.cooldown);
@@ -864,7 +872,10 @@ export async function listRecentlyCompleted(actor: Actor, { bonus = true } = {})
   )
     .orderBy(desc(choreInstance.completedAt))
     .limit(20);
-  return rows.map((r) => toView(r as Row));
+  return rows.map((r) => {
+    const view = toView(r as Row);
+    return waitIsOver(r as Row, view.completedAt!) ? { ...view, isLatestTick: false } : view;
+  });
 }
 
 /** Whether the actor may undo this tick (the UI shows the undo button only then). */

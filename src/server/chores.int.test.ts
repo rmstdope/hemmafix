@@ -1614,4 +1614,33 @@ describe("bonus chores", () => {
     await deleteChore(f.adult, (await only()).choreId);
     expect(await open()).toEqual([]);
   });
+
+  it("keeps the tick for good once the wait is over: no undo, coins kept", async () => {
+    await createChore(f.adult, bonus("Diska", { coins: "10" }));
+    const row = await only();
+    await completeInstance(f.child, row.id, { offerChest: false });
+    await passTime(row.choreId);
+
+    for (const actor of [f.child, f.adult]) {
+      await expect(uncompleteInstance(actor, row.id)).rejects.toThrow("Bara den senaste avbockningen kan ångras");
+      await expect(uncompleteInstance(actor, row.id, { confirmDebt: true })).rejects.toThrow(UserError);
+    }
+    expect(await getCoinTotal(f.child)).toBe(10);
+    expect((await listRecentlyCompleted(f.adult)).map((d) => [d.id, d.isLatestTick])).toEqual([[row.id, false]]);
+  });
+
+  it("goes to the first of two who do it once it is back", async () => {
+    await createChore(f.adult, bonus("Diska"));
+    const row = await only();
+    await completeInstance(f.child, row.id);
+    await passTime(row.choreId);
+    const back = (await open())[0]!;
+
+    const results = await Promise.allSettled([completeInstance(f.adult, back.id), completeInstance(f.child, back.id)]);
+
+    expect(results.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(results.find((r) => r.status === "rejected")!.reason.message).toBe("Någon har redan bockat av den");
+    expect(await waitingOf()).toMatchObject({ doneId: back.id });
+    expect((await listRecentlyCompleted(f.adult)).map((d) => d.isLatestTick)).toEqual([true, false]);
+  });
 });
