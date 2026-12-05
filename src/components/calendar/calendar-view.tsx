@@ -3,26 +3,41 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { FloatingAdd } from "@/components/sheet";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import {
   calendarLinkRequest,
   returnIntent,
+  returnsToNewEvent,
   type CalendarAction,
   type CalendarDay,
   type CalendarIntent,
   type CalendarView as View,
 } from "@/lib/calendar";
+import { todayIso } from "@/lib/dates";
+import type { EventDraft } from "@/lib/event-draft";
 import { nextSheet, type OpenSheet } from "@/lib/event-details";
+import { addedNote, newForm } from "@/lib/event-form";
 import { SAVE_FAILED } from "@/lib/routine-texts";
 import { setNeedsCalendarAccess } from "./access-store";
 import { CalendarSkeleton } from "./calendar-skeleton";
+import { PermissionBox } from "./event-boxes";
 import { EventSheet } from "./event-sheet";
+import { allowChangeForNewEvent, takeDraft } from "./new-event";
+import { NewEventSheet, type Added } from "./new-event-sheet";
 
 /** How often an open page reads Google again: how late a change there shows. */
 const LOOK_MS = 15_000;
 /** Longer than the server waits for Google, so only a lost connection reaches it. */
 const GIVE_UP_MS = 60_000;
+/** How long a new event stays outlined. */
+const OUTLINE_MS = 3_000;
+
+const emptyDraft = (): EventDraft => {
+  const form = newForm(new Date());
+  return { initial: form, values: form };
+};
 
 /**
  * The family calendar's coming days, read again and again while the page is shown. What was read is
@@ -44,11 +59,29 @@ export function CalendarView({ loginHint }: { loginHint?: string }) {
   const writes = useRef(0);
   /** The card that opened the sheet. */
   const opener = useRef<HTMLButtonElement | null>(null);
+  /** The new event being filled in, apart from what is read, which never touches it. */
+  const [adding, setAdding] = useState<EventDraft | null>(null);
+  /** Whether + was pressed without the right to change. */
+  const [askingToAdd, setAskingToAdd] = useState(false);
+  /** The form to open on the way back from Google. */
+  const returningToAdd = useRef<EventDraft | null>(null);
+  /** The event just added. */
+  const [added, setAdded] = useState<string | null>(null);
+  const plus = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!added) return;
+    document.querySelector(`[data-event="${CSS.escape(added)}"]`)?.scrollIntoView({ block: "nearest" });
+    const timer = setTimeout(() => setAdded(null), OUTLINE_MS);
+    return () => clearTimeout(timer);
+  }, [added]);
 
   // A page that is left is kept, hidden: its sheet must not be waiting on the way back.
   useEffect(
     () => () => {
       setSheet(null);
+      setAdding(null);
+      setAskingToAdd(false);
       openId.current = undefined;
     },
     [],
@@ -87,6 +120,12 @@ export function CalendarView({ loginHint }: { loginHint?: string }) {
             return after && { ...after, startWith: shown.startWith };
           });
         }
+        const draft = returningToAdd.current;
+        if (draft && next.state !== "unreachable") {
+          returningToAdd.current = null;
+          // Only for someone who agreed.
+          if (next.state === "ok" && next.mayChange) setAdding(draft);
+        }
         const back = returning.current;
         if (back && next.state !== "unreachable") {
           returning.current = null;
@@ -103,13 +142,19 @@ export function CalendarView({ loginHint }: { loginHint?: string }) {
     } finally {
       reading.current = false;
     }
-  }, [router]);
+  }, [router, setAdding]);
 
   useEffect(() => {
     const whenVisible = () => {
       if (document.visibilityState === "visible") void read();
     };
     const back = returnIntent(window.location.search);
+    // Taken on every arrival, so that what was typed never outlives one.
+    const draft = takeDraft();
+    if (returnsToNewEvent(window.location.search)) {
+      returningToAdd.current = draft ?? emptyDraft();
+      window.history.replaceState(null, "", window.location.pathname);
+    }
     if (back) {
       returning.current = back;
       openId.current = back.eventId;
@@ -153,6 +198,21 @@ export function CalendarView({ loginHint }: { loginHint?: string }) {
 
   const mayChange = view !== null && view.state !== "needs-access" && view.mayChange !== false;
 
+  const needsPermission = () => {
+    setView((shown) => (shown && shown.state !== "needs-access" ? { ...shown, mayChange: false } : shown));
+    setNeedsCalendarAccess(true);
+  };
+
+  const wasAdded = ({ title, eventId, firstDay, view: next }: Added) => {
+    writes.current++;
+    // A calendar that could not be read after the write keeps what was shown; the next look brings it.
+    if (next.state === "ok") setView(next);
+    setAdding(null);
+    setAdded(eventId);
+    toast.success(addedNote(title, firstDay, todayIso()));
+    void read();
+  };
+
   const retry = (
     <Button
       variant="outline"
@@ -174,7 +234,7 @@ export function CalendarView({ loginHint }: { loginHint?: string }) {
           <Card
             picture="📅"
             title="Se familjens kalender här"
-            text="Ge Hemmafix tillgång till familjekalendern i ditt Google-konto, så ser du vad som händer de närmaste 14 dagarna och kan ändra det du själv har skapat."
+            text="Ge Hemmafix tillgång till familjekalendern i ditt Google-konto, så ser du vad som händer de närmaste 14 dagarna och kan lägga till händelser och ändra det du själv har skapat."
           >
             <GiveAccess loginHint={loginHint} />
           </Card>
@@ -202,6 +262,7 @@ export function CalendarView({ loginHint }: { loginHint?: string }) {
         return (
           <Days
             days={view.days}
+            added={added}
             onOpen={(id, card) => {
               const details = view.details[id];
               if (!details) return;
@@ -217,13 +278,44 @@ export function CalendarView({ loginHint }: { loginHint?: string }) {
   };
 
   return (
-    <>
-      {view && view.state !== "needs-access" && view.mayChange === false && (
-        <Card picture="✏️" title="Ändra dina händelser här" text="Ge Hemmafix rätt att ändra i familjekalendern, så kan du ändra eller ta bort det du själv har skapat.">
-          <GiveAccess loginHint={loginHint} />
-        </Card>
+    <div className="flex flex-1 flex-col">
+      {/* A block of its own, so that the margins inside it collapse as in the page. */}
+      <div>
+        {view && view.state !== "needs-access" && view.mayChange === false && (
+          <Card picture="✏️" title="Lägg till och ändra händelser här" text="Ge Hemmafix rätt att ändra i familjekalendern, så kan du lägga till händelser och ändra eller ta bort det du själv har skapat.">
+            <GiveAccess loginHint={loginHint} />
+          </Card>
+        )}
+        {shown()}
+      </div>
+      {view?.state === "ok" && (
+        <FloatingAdd
+          label="Ny händelse"
+          buttonRef={plus}
+          onClick={() => (mayChange ? setAdding(emptyDraft()) : setAskingToAdd(true))}
+        />
       )}
-      {shown()}
+      {adding && (
+        <NewEventSheet
+          draft={adding}
+          loginHint={loginHint}
+          onClose={() => setAdding(null)}
+          onAdded={wasAdded}
+          onNeedsPermission={needsPermission}
+          returnFocusTo={plus}
+        />
+      )}
+      {askingToAdd && (
+        <PermissionBox
+          returnFocusTo={plus}
+          onClose={() => setAskingToAdd(false)}
+          onContinue={async () => {
+            if (await allowChangeForNewEvent(loginHint)) return;
+            setAskingToAdd(false);
+            toast.error(SAVE_FAILED);
+          }}
+        />
+      )}
       {sheet && (
         <EventSheet
           sheet={sheet}
@@ -239,14 +331,11 @@ export function CalendarView({ loginHint }: { loginHint?: string }) {
             writes.current++;
             void read();
           }}
-          onNeedsPermission={() => {
-            setView((shown) => (shown && shown.state !== "needs-access" ? { ...shown, mayChange: false } : shown));
-            setNeedsCalendarAccess(true);
-          }}
+          onNeedsPermission={needsPermission}
           returnFocusTo={opener}
         />
       )}
-    </>
+    </div>
   );
 }
 
@@ -282,7 +371,16 @@ function Card({ picture, title, text, children }: { picture: string; title: stri
 }
 
 /** The days with their events. Each card opens its event's sheet. */
-function Days({ days, onOpen }: { days: CalendarDay[]; onOpen: (id: string, card: HTMLButtonElement) => void }) {
+function Days({
+  days,
+  added,
+  onOpen,
+}: {
+  days: CalendarDay[];
+  /** The event to outline. */
+  added: string | null;
+  onOpen: (id: string, card: HTMLButtonElement) => void;
+}) {
   return (
     <>
       {days.map(({ day, heading, events }) => (
@@ -296,7 +394,8 @@ function Days({ days, onOpen }: { days: CalendarDay[]; onOpen: (id: string, card
               <li
                 key={event.id}
                 data-ended={event.ended || undefined}
-                className="rounded-xl border bg-card wrap-anywhere data-ended:opacity-45"
+                data-added={event.id === added || undefined}
+                className="scroll-my-20 rounded-xl border bg-card wrap-anywhere data-added:ring-3 data-added:ring-primary data-ended:opacity-45"
               >
                 <button
                   type="button"

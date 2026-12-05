@@ -76,7 +76,9 @@ export type Action =
   /** See the family calendar's coming events, read with one's own Google access. */
   | "calendar:view"
   /** Change or remove a calendar event one has created oneself, with one's own Google access. */
-  | "calendar:change-own";
+  | "calendar:change-own"
+  /** Add an event to the family calendar, with one's own Google access. */
+  | "calendar:add";
 
 export function can(role: Role, action: Action): boolean {
   return role === "adult" || !ADULTS_ONLY.has(action);

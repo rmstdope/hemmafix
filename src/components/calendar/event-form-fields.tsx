@@ -40,30 +40,43 @@ export function EventFormFields({
   firstDay,
   onChange,
   titleRef,
+  titleMissing = false,
 }: {
   value: EventForm;
   /** The day the event was on, for the words while the start date is being typed. */
   firstDay: string;
   onChange: Change;
   titleRef: RefObject<HTMLInputElement | null>;
+  /** Adding was tried without a title. */
+  titleMissing?: boolean;
 }) {
+  const missing = useId();
   const startDay = isDay(value.startDate) ? value.startDate : firstDay;
   // A date being typed is not yet before anything.
   const backwards = isComplete(value) && endsBeforeStart(value);
   const wrong = useId();
   return (
     <div className="space-y-3">
-      <Field label="Titel">
-        {(id) => (
-          <Input
-            id={id}
-            ref={titleRef}
-            value={value.title}
-            onChange={(e) => onChange({ title: e.target.value })}
-            className={input}
-          />
+      <div>
+        <Field label="Titel">
+          {(id) => (
+            <Input
+              id={id}
+              ref={titleRef}
+              value={value.title}
+              onChange={(e) => onChange({ title: e.target.value })}
+              aria-invalid={titleMissing}
+              aria-describedby={titleMissing ? missing : undefined}
+              className={input}
+            />
+          )}
+        </Field>
+        {titleMissing && (
+          <p id={missing} role="alert" className="mt-1 text-sm text-destructive">
+            Skriv vad som händer.
+          </p>
         )}
-      </Field>
+      </div>
       <button
         type="button"
         role="switch"
