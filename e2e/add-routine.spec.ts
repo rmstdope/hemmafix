@@ -38,8 +38,7 @@ test("an adult adds a whole routine to a room as separate tasks", async ({ page,
 
   await expect(page.getByText("5 uppgifter är tillagda")).toBeVisible();
   await expect(page.getByRole("form", { name: "Ny uppgift" })).toHaveCount(0);
-  // Routine tasks have no date, so they are under Senare.
-  await page.getByRole("tab", { name: /^Senare,/ }).click();
+  // Routine tasks have no date, so they are in Nu.
   await expect(todo(page).getByRole("listitem")).toHaveCount(5);
   await expect(todo(page).getByRole("listitem").first()).toContainText("Badrum");
 

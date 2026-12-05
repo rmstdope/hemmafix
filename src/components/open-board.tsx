@@ -60,17 +60,17 @@ export function OpenBoard({
   const [focus, setFocus] = useState<Focus | null>(null);
   const litTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  // Bonus chores have no date: they are on no tab and in no count, but in a group of their own in Nu.
+  // Bonus chores have no date either, but are in no count, in a group of their own last in Nu.
   // A wait that ends while the page is open ends here too, and the row moves back up among the others.
   const clock = useWaitClock(tasks, now);
-  const { tasks: dated, bonus } = useMemo(
+  const { tasks: planned, bonus } = useMemo(
     () => splitBonus(endWaits(tasks, clock.now), rows.currentUserId),
     [tasks, clock.now, rows.currentUserId],
   );
-  const split = useMemo(() => splitByTab(dated, today), [dated, today]);
+  const split = useMemo(() => splitByTab(planned, today), [planned, today]);
   const tabs = boardTabs(
     today,
-    { nu: split.nu.length, d1: split.d1.length, d2: split.d2.length, d3: split.d3.length, senare: split.senare.length },
+    { nu: split.nu.length + split.undated.length, d1: split.d1.length, d2: split.d2.length, d3: split.d3.length, senare: split.senare.length },
     split.nu.some((t) => t.dueDate !== null && t.dueDate < today),
   );
 
@@ -108,7 +108,7 @@ export function OpenBoard({
       // The row is on the tab the adult is looking at, and they stay there.
       const from = tabOf(task.dueDate, today);
       const to = tabOf(day, today);
-      const ids = dated.filter((t) => tabOf(t.dueDate, today) === from).map((t) => t.id);
+      const ids = planned.filter((t) => tabOf(t.dueDate, today) === from).map((t) => t.id);
       const next = focusAfterMove(ids, id, from === to);
       setFocus({ selector: next ? `[data-more="${next}"]` : `#tab-${from}` });
       clearTimeout(litTimer.current);
@@ -133,7 +133,7 @@ export function OpenBoard({
         });
       });
     },
-    [tasks, dated, today, send],
+    [tasks, planned, today, send],
   );
 
   const emptyText = (key: TabKey) =>
@@ -144,20 +144,22 @@ export function OpenBoard({
         : key === "senare"
           ? "Inget planerat längre fram."
           : "Inget att göra den här dagen.";
+  const rowsOf = (items: InstanceView[], label: string | undefined, showDue: (dueDate: string | null) => boolean, clearsNu = false) => (
+    <ul className="space-y-2" aria-label={label} data-clears-nu={clearsNu && !filtered ? "" : undefined}>
+      {items.map((t) => (
+        <ChoreItem key={t.id} instance={t} today={today} canUndo={false} showDue={showDue(t.dueDate)} {...rows} />
+      ))}
+    </ul>
+  );
   const list = (key: TabKey, items: InstanceView[], showDue: (dueDate: string | null) => boolean) =>
     items.length === 0 ? (
       <p className="sky-box rounded-xl border border-dashed p-6 text-center text-muted-foreground">{emptyText(key)}</p>
     ) : (
-      <ul
-        className="space-y-2"
-        aria-label={tabs.find((t) => t.key === key)?.ariaLabel}
-        data-clears-nu={key === "nu" && !filtered ? "" : undefined}
-      >
-        {items.map((t) => (
-          <ChoreItem key={t.id} instance={t} today={today} canUndo={false} showDue={showDue(t.dueDate)} {...rows} />
-        ))}
-      </ul>
+      rowsOf(items, tabs.find((t) => t.key === key)?.ariaLabel, showDue, key === "nu")
     );
+  // With nothing dated in Nu, the groups under it speak for themselves: no "nothing here" above them.
+  // A filtered bonus match counts as a task here; unfiltered, bonus chores leave Nu cleared.
+  const nuDatedHidden = split.nu.length === 0 && (split.undated.length > 0 || (filtered && bonus.length > 0));
 
   return (
     <PostponeContext value={postpone}>
@@ -170,8 +172,13 @@ export function OpenBoard({
           nu: (
             <>
               {nuTop}
-              {/* With a filter on, bonus chores that match are tasks here: no "nothing here" above them. */}
-              {filtered && split.nu.length === 0 && bonus.length > 0 ? null : list("nu", split.nu, (d) => d !== null && d < today)}
+              {nuDatedHidden ? null : list("nu", split.nu, (d) => d !== null && d < today)}
+              {split.undated.length > 0 && (
+                <section className={split.nu.length > 0 ? "mt-6" : undefined}>
+                  <h2 className="on-sky-muted mb-2 text-sm font-semibold whitespace-nowrap text-muted-foreground">Utan datum</h2>
+                  {rowsOf(split.undated, "Utan datum", () => false, true)}
+                </section>
+              )}
               {bonus.length > 0 && (
                 <section className="mt-6">
                   <h2 className="on-sky-muted mb-2 text-sm font-semibold text-muted-foreground">Bonusuppgifter</h2>
