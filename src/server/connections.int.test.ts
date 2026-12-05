@@ -1,12 +1,9 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { appConnectionUse, appToken, household, membership, oauthClient, oauthRefreshToken, user } from "@/db/schema";
+import { listConnections, revokeConnection, resolveConnection, recordUse, onTokenIssued, hashToken } from "./connections";
 
 process.env.ALLOWED_EMAILS = "anna@example.com, bo@example.com";
-process.env.BETTER_AUTH_SECRET = "integration-secret-not-for-production-0123456789";
-process.env.BETTER_AUTH_URL = "http://localhost:3000";
-
-const { listConnections, revokeConnection, resolveConnection, recordUse, onTokenIssued, hashToken } = await import("./connections");
 
 const adult = (userId: string) => ({ userId, householdId: "h", role: "adult" as const });
 const at = (iso: string) => new Date(iso);

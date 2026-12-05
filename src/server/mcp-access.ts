@@ -5,7 +5,7 @@ import { membership, user } from "@/db/schema";
 import { decideAccess } from "@/lib/access";
 import { ACCESS_REMOVED_TEXT, CHILD_TEXT } from "@/lib/mcp-texts";
 import { can } from "@/lib/permissions";
-import { allowedEmails } from "./auth";
+import { allowedEmails } from "./allowed-emails";
 import type { Actor } from "./household";
 
 export type McpAccess = { actor: Actor } | { denied: "removed" | "child" };

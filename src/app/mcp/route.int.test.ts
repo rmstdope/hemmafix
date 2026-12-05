@@ -8,7 +8,8 @@ process.env.ALLOWED_EMAILS = "anna@example.com";
 process.env.BETTER_AUTH_SECRET = "integration-secret-not-for-production-0123456789";
 process.env.BETTER_AUTH_URL = "http://localhost:3000";
 
-const { auth, MCP_RESOURCE } = await import("@/server/auth");
+const { getAuth, MCP_RESOURCE } = await import("@/server/auth");
+const auth = getAuth();
 const { POST } = await import("./route");
 
 const METADATA = `resource_metadata="http://localhost:3000/.well-known/oauth-protected-resource/mcp"`;
