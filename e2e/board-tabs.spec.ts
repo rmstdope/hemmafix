@@ -203,21 +203,29 @@ test("a day tab tapped while a filter is on its way keeps both", async ({ page, 
 
 test("Listor opened right after a tab tap stays open", async ({ page, context }) => {
   await logIn(context, "anna", "adult");
+  const gate = () => {
+    let open = () => {};
+    const shut = new Promise<void>((resolve) => (open = resolve));
+    return { open, shut };
+  };
+  // The server's answer to the tab tap comes while Listor is still on its way.
+  const health = gate();
+  const listor = gate();
+  for (const [url, { shut }] of [["**/healthz", health], [/\/listor\b/, listor]] as const) {
+    await page.route(url, async (route) => {
+      await shut;
+      await route.continue().catch(() => {});
+    });
+  }
   await page.goto("/");
-  let release = () => {};
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route("**/healthz", async (route) => {
-    await held;
-    await route.continue();
-  });
   await tab(page, /^Senare,/).click();
   await page.getByRole("navigation", { name: "Delar" }).getByRole("link", { name: "Listor" }).click();
-  await expect(page.getByRole("heading", { name: "Listor" })).toBeVisible();
   const answered = page.waitForResponse("**/healthz");
-  release();
+  health.open();
   await answered;
-  // Long enough for a navigation back to the board to have shown itself.
+  // Long enough for a navigation back to the board to have been started.
   await page.waitForTimeout(500);
+  listor.open();
   await expect(page.getByRole("heading", { name: "Listor" })).toBeVisible();
   await expect(page).toHaveURL(/\/listor$/);
 });
