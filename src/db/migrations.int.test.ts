@@ -583,3 +583,22 @@ describe("0021: bonus chores", () => {
     await expect(sql`update chore set cooldown_unit = null where id = ${c!.id}`).rejects.toThrow();
   });
 });
+
+describe("0022: a bonus tick that stays done", () => {
+  beforeEach(reset);
+
+  it("adds a column with a default, so the previous release still ticks and undoes", async () => {
+    await migrateUpTo(sql, "0021_bonus_chores");
+    const [home] = await sql`insert into household (name) values ('Hemma') returning id`;
+    await sql`insert into floor (household_id, name, position) values (${home!.id}, '1', 1)`;
+    const [r] = await sql`insert into room (household_id, floor_id, name)
+      select ${home!.id}, id, 'Kök' from floor returning id`;
+    const [c] = await sql`insert into chore (household_id, room_id, title) values (${home!.id}, ${r!.id}, 'Diska') returning id`;
+    await sql`insert into chore_instance (chore_id, household_id, completed_at) values (${c!.id}, ${home!.id}, now())`;
+
+    await migrateUpTo(sql, "0022_done_for_good");
+
+    await sql`insert into chore_instance (chore_id, household_id) values (${c!.id}, ${home!.id})`;
+    expect(await sql`select done_for_good from chore_instance`).toEqual([{ done_for_good: false }, { done_for_good: false }]);
+  });
+});
