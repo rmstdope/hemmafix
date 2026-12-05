@@ -120,7 +120,8 @@ async function standIn() {
   return import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString("base64")}`);
 }
 
-/** Who a new event is made by, as Google would say: whoever last used a Google login here. */
+/** Who a new event is made by, as Google would say: the one who has logged in with Google here. It
+ * assumes there is only that one; with more, the session renewed last is a guess. */
 async function loggedIn(url) {
   return withSql(url, async (sql) => {
     const [found] = await sql`select u.email from "user" u
@@ -142,7 +143,9 @@ async function serve() {
   const google = await startGoogleOn({ port: GOOGLE_PORT, host: "127.0.0.1" }).catch((error) =>
     fail(`the stand-in for Google cannot listen on port ${GOOGLE_PORT}: ${error.message}`),
   );
-  google.whoAmI = () => loggedIn(url);
+  // A throw in the stand-in would end this process and leave the app running without it.
+  google.whoAmI = () =>
+    loggedIn(url).catch((error) => console.error(`verify-app: cannot tell who is logged in: ${error.message}`));
   const child = spawn(process.execPath, [".next/standalone/server.js"], {
     stdio: "inherit",
     env: {
