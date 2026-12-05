@@ -283,8 +283,8 @@ export function AddChoreForm({
                   name="interval"
                   aria-label="Antal"
                   inputMode="numeric"
-                  min={1}
-                  max={365}
+                  // No min or max: the browser's refusal is in its own language. The server answers instead.
+                  step="any"
                   required
                   value={draft.interval}
                   onChange={(e) => set({ interval: e.target.value })}
