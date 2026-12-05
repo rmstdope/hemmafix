@@ -201,7 +201,14 @@ test("a press on the lock just after the wait ended does the chore", async ({ pa
   await page.goto("/");
   await addBonus(page, "Plocka ur diskmaskinen");
   await row(page, "Plocka ur diskmaskinen").getByRole("button", { name: "Plocka ur diskmaskinen: markera som klar" }).click();
+  await expect(row(page, "Plocka ur diskmaskinen").getByRole("button", { name: "Plocka ur diskmaskinen: ångra klar" })).toBeVisible();
+  // No live updates, as on a phone that was asleep: a refresh read before the clock is moved but
+  // applied after it would set the page's idea of the server's clock two hours back.
+  await child.route("**/api/events", (route) => route.abort());
+  // The page asks for the events from an effect, so by then it is listening for presses.
+  const awake = child.waitForRequest("**/api/events");
   await child.goto("/");
+  await awake;
   const theirs = row(child, "Plocka ur diskmaskinen");
   const lock = theirs.getByRole("button", { name: /^Plocka ur diskmaskinen kan bockas av igen/ });
   await expect(lock).toBeVisible();
