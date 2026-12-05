@@ -355,8 +355,8 @@ export function ChoreItem({
                     bonus
                       ? bonusAssignedNotice(t.title, next && realFirstName(next))
                       : next
-                        ? `${firstName(next)} gör "${t.title}" alla gånger`
-                        : `Ingen har "${t.title}" alla gånger`,
+                        ? `${firstName(next)} gör ”${t.title}” alla gånger`
+                        : `Ingen har ”${t.title}” alla gånger`,
                   );
                 } else {
                   run(() => assignInstance(t.id, next), () => setOptimisticAssignee(next));
@@ -379,7 +379,7 @@ export function ChoreItem({
             <Button
               variant="ghost"
               className="h-10 text-destructive"
-              onClick={() => run(() => deleteChore(t.choreId), () => setHidden(true), `"${t.title}" togs bort`)}
+              onClick={() => run(() => deleteChore(t.choreId), () => setHidden(true), `”${t.title}” togs bort`)}
             >
               <Trash2 /> Ta bort uppgiften
             </Button>
