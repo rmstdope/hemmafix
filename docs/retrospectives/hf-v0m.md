@@ -24,3 +24,30 @@ follow the refreshed task.
 ## Seen before
 
 Not found in `docs/retrospectives/`.
+
+# hf-v0m — the notice passed its test but nobody could see it
+
+## What happened
+
+#218 was merged with a green e2e test, and verification failed: in "Ny uppgift" the error toast was
+drawn behind the modal `<dialog>`. The test asserted `toBeVisible()`, which does not see what covers
+an element. The edit form, which is not a dialog, was fine.
+
+## Why
+
+A modal `<dialog>` is in the browser's top layer, above any z-index, so the page's toaster cannot
+show over it.
+
+## Cost
+
+A failed verification and a second pull request.
+
+## Prevent by
+
+A check in the repository's e2e support (the `elementFromPoint` one now in
+`e2e/chore-number-range.spec.ts`) used for every notice raised while a dialog is open; other forms in
+a `Sheet` or `Modal` that call `toast.error` may have the same fault.
+
+## Seen before
+
+`src/components/calendar/event-sheet.tsx` already had a toaster of its own for this reason.
