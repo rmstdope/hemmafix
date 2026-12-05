@@ -289,3 +289,41 @@ for (const [state, title] of [
     await expect(plus(page)).toHaveCount(0);
   });
 }
+
+for (const [where, days, from] of [
+  ["above", 0, "bottom"],
+  ["below", 9, "top"],
+] as const) {
+  test(`a new event ${where} what is shown is scrolled fully into view`, async ({ page, context, google }) => {
+    google.events = Array.from({ length: 12 }, (_, i) => timed(`Träning ${i + 1}`, i + 1, "10:00", "11:00"));
+    await openAsAnna({ page, context });
+    await expect(card(page, "Träning 12")).toBeVisible();
+    if (from === "bottom") {
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await expect(page.getByRole("button", { name: "Kalender, till toppen" })).toBeVisible();
+    }
+    await plus(page).click();
+    await field(page, "Titel").fill("Fika med farmor");
+    // Today keeps the default time.
+    if (days) await part(page, "Börjar", "Datum").fill(addDays(todayIso(), days));
+    await button(page, "Lägg till").click();
+
+    const made = page.getByRole("main").locator("li[data-added]");
+    await expect(made).toContainText("Fika med farmor");
+    // The header's foot, and the top of what lies along the bottom: the +.
+    await expect(async () => {
+      const header = (await page.locator("[data-bar-body]").boundingBox())!;
+      const foot = (await plus(page).boundingBox())!;
+      const box = (await made.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
+      expect(box.y + box.height).toBeLessThanOrEqual(foot.y);
+    }).toPass({ timeout: 2_000 });
+
+    // Nor does the note, once it has slid in, lie over the card.
+    const shown = note(page, "Fika med farmor");
+    await shown.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    const over = (await shown.boundingBox())!;
+    const box = (await made.boundingBox())!;
+    expect(box.y + box.height <= over.y || box.y >= over.y + over.height).toBe(true);
+  });
+}
