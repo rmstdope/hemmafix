@@ -293,6 +293,8 @@ for (const [state, title] of [
 for (const [where, days, from] of [
   ["above", 0, "bottom"],
   ["below", 9, "top"],
+  // The last card: the page ends below it.
+  ["after all of", 13, "top"],
 ] as const) {
   test(`a new event ${where} what is shown is scrolled fully into view`, async ({ page, context, google }) => {
     google.events = Array.from({ length: 12 }, (_, i) => timed(`Träning ${i + 1}`, i + 1, "10:00", "11:00"));
