@@ -108,6 +108,7 @@ test("adding a routine with Antal empty is refused in Swedish", async ({ page, c
   await form.getByText("Återkommande", { exact: true }).click();
   await form.getByRole("spinbutton", { name: "Antal" }).fill("");
   await form.getByRole("button", { name: "Lägg till 5 uppgifter" }).click();
-  await expect(page.getByText("Ange hur ofta")).toBeVisible();
+  await expectUncovered(page, "Ange hur ofta");
+  await expect(form).toBeVisible();
   expect(await db.select().from(chore)).toHaveLength(0);
 });

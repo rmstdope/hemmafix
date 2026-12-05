@@ -21,7 +21,9 @@ async function addBonus(page: Page, title: string) {
   await expect(form.getByLabel("Klart senast")).toHaveCount(0);
   await expect(form.getByLabel("Första gången")).toHaveCount(0);
   await form.getByRole("button", { name: "Lägg till" }).click();
-  await expect(page.getByText("Uppgiften är tillagd")).toBeVisible();
+  // The row proves this add: the notice of one made just before may still be showing.
+  await expect(row(page, title)).toBeVisible();
+  await expect(page.getByText("Uppgiften är tillagd").first()).toBeVisible();
 }
 
 test("an adult adds, gives away, changes and removes a bonus chore", async ({ page, context, browser }) => {
