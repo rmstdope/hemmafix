@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTr
 import { toast } from "sonner";
 import { postponeInstance, undoPostpone, type ActionState } from "@/app/actions";
 import { boardTabs, splitByTab, tabOf, type TabKey } from "@/lib/board-tabs";
-import { splitBonus } from "@/lib/cooldown";
+import { endWaits, splitBonus } from "@/lib/cooldown";
 import { focusAfterMove, moveTask, movedText, restoredText } from "@/lib/postpone";
 import { SAVE_FAILED } from "@/lib/routine-texts";
 import type { InstanceView, Member, MoveReport } from "@/server/chores";
@@ -12,6 +12,7 @@ import { BoardTabs } from "./board-tabs";
 import { ChoreItem } from "./chore-item";
 import { PostponeContext, type Postpone } from "./postpone";
 import { useKeptScroll } from "./use-kept-scroll";
+import { useWaitClock } from "./use-wait-clock";
 
 /** How long a tab's count stays lit after a chore moved there. */
 const LIT_MS = 2_000;
@@ -26,6 +27,7 @@ type Focus = { selector: string };
 export function OpenBoard({
   open,
   today,
+  now,
   filtered,
   initialTab,
   underTabs,
@@ -36,6 +38,8 @@ export function OpenBoard({
   open: InstanceView[];
   /** YYYY-MM-DD in the household's time zone, from the server. */
   today: string;
+  /** The server's time when it listed the tasks. */
+  now: string;
   /** Whether a room or person filter is on. */
   filtered: boolean;
   initialTab: TabKey;
@@ -57,7 +61,12 @@ export function OpenBoard({
   const litTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // Bonus chores have no date: they are on no tab and in no count, but in a group of their own in Nu.
-  const { tasks: dated, bonus } = useMemo(() => splitBonus(tasks, rows.currentUserId), [tasks, rows.currentUserId]);
+  // A wait that ends while the page is open ends here too, and the row moves back up among the others.
+  const clock = useWaitClock(tasks, now);
+  const { tasks: dated, bonus } = useMemo(
+    () => splitBonus(endWaits(tasks, clock.now), rows.currentUserId),
+    [tasks, clock.now, rows.currentUserId],
+  );
   const split = useMemo(() => splitByTab(dated, today), [dated, today]);
   const tabs = boardTabs(
     today,
@@ -168,7 +177,15 @@ export function OpenBoard({
                   <h2 className="on-sky-muted mb-2 text-sm font-semibold text-muted-foreground">Bonusuppgifter</h2>
                   <ul className="space-y-2" aria-label="Bonusuppgifter">
                     {bonus.map((t) => (
-                      <ChoreItem key={t.id} instance={t} today={today} canUndo={false} showDue={false} {...rows} />
+                      <ChoreItem
+                        key={t.id}
+                        instance={t}
+                        today={today}
+                        canUndo={false}
+                        showDue={false}
+                        isOver={clock.isOver}
+                        {...rows}
+                      />
                     ))}
                   </ul>
                 </section>

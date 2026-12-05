@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 import { E2E_BASE_URL } from "./support/env";
-import { logIn, logInWithChestTaken, seedChore, seedRooms } from "./support/family";
+import { db, logIn, logInWithChestTaken, seedChore, seedRooms } from "./support/family";
 import { expect, test } from "./support/test";
+import { sql } from "drizzle-orm";
 import { todayIso } from "../src/lib/dates";
 
 const group = (page: Page) => page.getByRole("list", { name: "Bonusuppgifter" });
@@ -156,5 +157,69 @@ test("doing a bonus chore leaves it waiting for everyone until it is undone", as
   await expect(child.getByText(/^Plocka ur diskmaskinen kan bockas av igen (kl|imorgon) \d\d:\d\d\.$/)).toBeVisible();
   await expect(mine).toContainText(`Klar av ${annaName}`);
 
+  await childContext.close();
+});
+
+/** Moves the ticks back in time on the server, so their one hour has passed there. */
+const passWaitOnServer = () => db.execute(sql`update chore_instance set completed_at = completed_at - interval '2 hours' where completed_at is not null`);
+
+test("a bonus chore comes back by itself when its wait ends, and can be done again", async ({ page, context }) => {
+  await logInWithChestTaken(context, "anna", "adult");
+  await seedRooms("Kök");
+  await page.clock.install();
+  await page.goto("/");
+  await addBonus(page, "Plocka ur diskmaskinen");
+  await addBonus(page, "Bära ut soporna");
+  const titles = group(page).getByRole("listitem").locator("p.font-medium");
+  const dishes = row(page, "Plocka ur diskmaskinen");
+  const tick = dishes.getByRole("button", { name: "Plocka ur diskmaskinen: markera som klar" });
+  const undo = dishes.getByRole("button", { name: "Plocka ur diskmaskinen: ångra klar" });
+  await tick.click();
+  await expect(undo).toBeVisible();
+  await expect(titles).toHaveText(["Bära ut soporna", "Plocka ur diskmaskinen"]);
+
+  // Only the browser's clock moves on from here: nothing is reloaded or pressed.
+  await passWaitOnServer();
+  await page.clock.fastForward("01:01:00");
+  await expect(dishes).toContainText("Kök · Alla");
+  await expect(undo).toHaveCount(0);
+  await expect(titles).toHaveText(["Plocka ur diskmaskinen", "Bära ut soporna"]);
+
+  await tick.click();
+  await expect(dishes).toContainText(/Kök · Klar av mig · Igen (kl|imorgon) \d\d:\d\d/);
+  await expect(titles).toHaveText(["Bära ut soporna", "Plocka ur diskmaskinen"]);
+});
+
+test("a press on the lock just after the wait ended does the chore", async ({ page, context, browser }) => {
+  await logInWithChestTaken(context, "anna", "adult");
+  await seedRooms("Kök");
+  const childContext = await browser.newContext({ baseURL: E2E_BASE_URL, locale: "sv-SE" });
+  await logInWithChestTaken(childContext, "bo", "child");
+  const child = await childContext.newPage();
+  await child.clock.install();
+
+  await page.goto("/");
+  await addBonus(page, "Plocka ur diskmaskinen");
+  await row(page, "Plocka ur diskmaskinen").getByRole("button", { name: "Plocka ur diskmaskinen: markera som klar" }).click();
+  await expect(row(page, "Plocka ur diskmaskinen").getByRole("button", { name: "Plocka ur diskmaskinen: ångra klar" })).toBeVisible();
+  // No live updates, as on a phone that was asleep: a refresh read before the clock is moved but
+  // applied after it would set the page's idea of the server's clock two hours back.
+  await child.route("**/api/events", (route) => route.abort());
+  // The page asks for the events from an effect, so by then it is listening for presses.
+  const awake = child.waitForRequest("**/api/events");
+  await child.goto("/");
+  await awake;
+  const theirs = row(child, "Plocka ur diskmaskinen");
+  const lock = theirs.getByRole("button", { name: /^Plocka ur diskmaskinen kan bockas av igen/ });
+  await expect(lock).toBeVisible();
+
+  // The time moves on without any timer running, as on a phone that has just woken.
+  await passWaitOnServer();
+  await child.clock.setSystemTime(Date.now() + 2 * 3_600_000);
+  await expect(lock).toBeVisible();
+  await lock.click({ force: true });
+
+  await expect(theirs).toContainText(/Kök · Klar av mig · Igen (kl|imorgon) \d\d:\d\d/);
+  await expect(theirs.getByRole("button", { name: "Plocka ur diskmaskinen: ångra klar" })).toBeVisible();
   await childContext.close();
 });

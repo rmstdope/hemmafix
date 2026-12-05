@@ -56,3 +56,16 @@ export function splitBonus<
       .sort((a, b) => rank(a) - rank(b) || (a.waiting?.doneAt.getTime() ?? 0) - (b.waiting?.doneAt.getTime() ?? 0)),
   };
 }
+
+type Waits = { waiting: { until: Date } | null };
+
+/** The items as they stand at `now` (ms): a wait that has ended is no wait. */
+export function endWaits<T extends Waits>(items: T[], now: number): T[] {
+  return items.map((t) => (t.waiting && t.waiting.until.getTime() <= now ? { ...t, waiting: null } : t));
+}
+
+/** When the first wait still running at `now` ends (ms), or null when none is. */
+export function nextWaitEnd(items: Waits[], now: number): number | null {
+  const ends = items.flatMap((t) => (t.waiting && t.waiting.until.getTime() > now ? [t.waiting.until.getTime()] : []));
+  return ends.length > 0 ? Math.min(...ends) : null;
+}

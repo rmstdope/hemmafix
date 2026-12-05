@@ -43,6 +43,7 @@ export function ChoreItem({
   floors,
   rooms,
   highFive,
+  isOver,
 }: {
   instance: InstanceView;
   members: Member[];
@@ -62,6 +63,8 @@ export function ChoreItem({
   rooms: { id: string; name: string; floorId: string }[];
   /** On a done row: whether the person may cheer it, whether they did, and who cheered their own. */
   highFive?: { canGive: boolean; givenByMe: boolean; names: string[] };
+  /** On a bonus chore: whether a wait has ended by now, which the screen may not show yet. */
+  isOver?: (until: Date) => boolean;
 }) {
   const startShower = useCoinShower();
   const offerChest = useOfferChest();
@@ -80,7 +83,8 @@ export function ChoreItem({
   };
   const [editing, setEditing] = useState(false);
   const [showWho, setShowWho] = useState(false);
-  const [asking, setAsking] = useState<UndoDebt | null>(null);
+  // The question keeps the tick it was asked about: a bonus chore's wait may end while it is open.
+  const [asking, setAsking] = useState<{ debt: UndoDebt; id: string; staysPut: boolean } | null>(null);
   const undoButton = useRef<HTMLButtonElement>(null);
   const cancelUndo = useRef<HTMLButtonElement>(null);
   const [cheered, setCheered] = useOptimistic(highFive?.givenByMe ?? false);
@@ -127,7 +131,7 @@ export function ChoreItem({
         toast.error(result.error);
       } else if (result.report?.kind === "asked") {
         // Nothing was undone: the coins are spent, so the person is asked first.
-        setAsking(result.report.confirm);
+        setAsking({ debt: result.report.confirm, id: waiting?.doneId ?? t.id, staysPut: waiting !== null });
       } else {
         shower?.saved();
         const ticked = result.report?.kind === "done" ? result.report : null;
@@ -138,6 +142,18 @@ export function ChoreItem({
         if (success) toast.success(success);
       }
     });
+
+  const tick = (button: HTMLElement) => {
+    // A bonus chore stays on the list, so a second press must not send a second tick.
+    if (pending) return;
+    run(
+      () => completeInstance(t.id),
+      bonus ? undefined : () => setHidden(true),
+      undefined,
+      noCoinsYet ? undefined : startShower(button.getBoundingClientRect(), t.coins ?? DEFAULT_COINS),
+      button.closest("li"),
+    );
+  };
 
   if (hidden) return null;
 
@@ -170,7 +186,11 @@ export function ChoreItem({
             // Not `disabled`: the circle stays reachable by keyboard and a screen reader, and explains itself when pressed.
             aria-disabled
             aria-label={dimmed ? lockedText : lockedLabel(t.title, t.dueDate!, today)}
-            onClick={() => toast(dimmed ? lockedText : lockedMessage(t.title, t.dueDate!, today))}
+            onClick={(e) => {
+              // Pressed after the wait ended, before the row turned: the person may do it, so it is done.
+              if (waiting && !othersBonus && isOver?.(waiting.until)) return tick(e.currentTarget);
+              toast(dimmed ? lockedText : lockedMessage(t.title, t.dueDate!, today));
+            }}
           >
             <Lock />
           </Button>
@@ -180,17 +200,7 @@ export function ChoreItem({
             size="icon-lg"
             className="tick-box size-11 shrink-0 rounded-full"
             aria-label={`${t.title}: markera som klar`}
-            onClick={(e) => {
-              // A bonus chore stays on the list, so a second press must not send a second tick.
-              if (pending) return;
-              run(
-                () => completeInstance(t.id),
-                bonus ? undefined : () => setHidden(true),
-                undefined,
-                noCoinsYet ? undefined : startShower(e.currentTarget.getBoundingClientRect(), t.coins ?? DEFAULT_COINS),
-                e.currentTarget.closest("li"),
-              );
-            }}
+            onClick={(e) => tick(e.currentTarget)}
           >
             <Check className="opacity-40" />
           </Button>
@@ -377,8 +387,8 @@ export function ChoreItem({
         </div>
       )}
       {asking && (
-        <Modal title={undoDebtTitle(asking)} onClose={() => setAsking(null)} focusRef={cancelUndo} returnFocusTo={undoButton}>
-          <p className="mt-2 text-sm text-muted-foreground">{undoDebtText(asking)}</p>
+        <Modal title={undoDebtTitle(asking.debt)} onClose={() => setAsking(null)} focusRef={cancelUndo} returnFocusTo={undoButton}>
+          <p className="mt-2 text-sm text-muted-foreground">{undoDebtText(asking.debt)}</p>
           <div className="mt-5 flex flex-wrap-reverse justify-end gap-2">
             <Button ref={cancelUndo} variant="outline" className="min-h-11 grow sm:grow-0" onClick={() => setAsking(null)}>
               Avbryt
@@ -387,7 +397,7 @@ export function ChoreItem({
               className="min-h-11 grow sm:grow-0"
               onClick={() => {
                 setAsking(null);
-                run(() => uncompleteInstance(waiting?.doneId ?? t.id, true), waiting ? undefined : () => setHidden(true));
+                run(() => uncompleteInstance(asking.id, true), asking.staysPut ? undefined : () => setHidden(true));
               }}
             >
               Ångra ändå
