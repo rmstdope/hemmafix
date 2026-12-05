@@ -3,7 +3,7 @@
 import { eventTimes, type CalendarEventTime } from "./calendar";
 import { addDays, HOME_TIME_ZONE } from "./dates";
 import { originalSeries } from "./event-details";
-import type { EventChanges, EventWhen } from "./event-form";
+import type { EventChanges, EventForm, EventWhen } from "./event-form";
 import { alignStart, countLess, daysBetween, endBefore, ruleFor, shiftRule } from "./event-repeat";
 
 /** The private property of a series that Hemmafix cut off from another: the first one's id. */
@@ -195,6 +195,21 @@ export function planChange({ event, series, changes, scope, before }: ChangeRequ
     },
     show: { kind: "inserted", from },
   };
+}
+
+/** What is sent to Google for a new event, and the day it first happens. */
+export function planNew(form: EventForm): { body: EventBody; firstDay: string; repeats: boolean } {
+  const { title, location, notes, repeat, startDate } = form;
+  const repeats = repeat.kind !== "none";
+  const when = repeats ? onDay(form, alignStart(repeat, startDate, startDate)) : form;
+  const body = withoutNulls({
+    summary: title,
+    ...(location && { location }),
+    ...(notes && { description: notes }),
+    ...timing(when),
+    ...(repeats && { recurrence: ruleFor(repeat, when.startDate, when.allDay) }),
+  });
+  return { body, firstDay: when.startDate, repeats };
 }
 
 /** A new event takes no nulls, which in a change clear what was there. */

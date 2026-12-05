@@ -31,7 +31,8 @@ async function Kalender() {
           <PageCorner />
         </div>
       </PageHeader>
-      <div>
+      {/* A column that fills the page, so that the round + reaches its foot. */}
+      <div className="flex flex-1 flex-col">
         <CalendarView loginHint={loginHint} />
       </div>
     </>

@@ -83,6 +83,8 @@ export async function startGoogle(events: GoogleEvent[] = []) {
     events,
     /** The repeating events that occurrences name with `recurringEventId`. */
     series: [] as Series[],
+    /** Who Google records as the creator of a new event, when it holds none to copy from. */
+    me: undefined as GoogleEvent["creator"],
     /** Every change and removal asked for, in order. */
     writes: [] as Write[],
     /** Answers every change and removal with a server error. */
@@ -179,8 +181,12 @@ export async function startGoogle(events: GoogleEvent[] = []) {
         const made = `made-${google.writes.length}`;
         const { recurrence, ...event } = body as GoogleEvent & Partial<Series>;
         const start = given(event.start);
-        google.events.push({ ...event, id: made, creator: google.events[0]?.creator, start, end: given(event.end) });
-        if (recurrence?.length) google.series.push({ id: `series-${made}`, recurrence, start });
+        const stored = { ...event, creator: google.me ?? google.events[0]?.creator, start, end: given(event.end) };
+        if (recurrence?.length) {
+          // A series' times have ids of their own.
+          google.series.push({ id: made, recurrence, start, creator: stored.creator });
+          google.events.push({ ...stored, id: `${made}_1`, recurringEventId: made, originalStartTime: start });
+        } else google.events.push({ ...stored, id: made });
         return answer(200, { id: made });
       }
       if (!one) return answer(410, {});

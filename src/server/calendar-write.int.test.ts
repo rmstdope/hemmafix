@@ -11,7 +11,7 @@ process.env.BETTER_AUTH_URL = "http://localhost:3000";
 process.env.GOOGLE_CLIENT_ID = "client";
 process.env.GOOGLE_CLIENT_SECRET = "secret";
 
-const { changeCalendarEvent, removeCalendarEvent } = await import("./calendar-write");
+const { addCalendarEvent, changeCalendarEvent, removeCalendarEvent } = await import("./calendar-write");
 
 const FAMILY = "family0123@group.calendar.google.com";
 const HOME = "00000000-0000-4000-8000-000000000001";
@@ -111,7 +111,12 @@ beforeEach(async () => {
       return reply(204);
     }
     if (method === "POST") {
-      held.set("fresh", { ...body, id: "fresh" });
+      // Google gives a clock time back with its offset.
+      const given = (time: unknown) => {
+        const { dateTime } = time as { dateTime: string };
+        return { dateTime: dateTime.endsWith("Z") || dateTime.includes("+") ? dateTime : `${dateTime}+01:00` };
+      };
+      held.set("fresh", { ...body, id: "fresh", start: given(body!.start), end: given(body!.end) });
       return reply(200, { id: "fresh" });
     }
     held.set(id!, { ...held.get(id!)!, ...body });
@@ -356,5 +361,73 @@ describe("this and the following times", () => {
     await split();
 
     expect(writes[0]!.body!.recurrence).toEqual(["RRULE:FREQ=WEEKLY;BYDAY=SU;COUNT=9"]);
+  });
+});
+
+describe("adding an event", () => {
+  const fika = {
+    title: " Fika ",
+    allDay: false,
+    startDate: "2026-12-06",
+    startTime: "15:00",
+    endDate: "2026-12-06",
+    endTime: "16:00",
+    repeat: { kind: "none" },
+    location: "",
+    notes: "",
+  };
+
+  /** The insert; the token is asked for with a POST too. */
+  const adds = (method: string, url: URL) => method === "POST" && url.pathname.endsWith("/events");
+
+  it("makes it in the family calendar, and answers with the calendar as it now is", async () => {
+    const done = await addCalendarEvent(anna, fika);
+
+    expect(writes).toMatchObject([{ method: "POST", calendar: FAMILY, body: { summary: "Fika" } }]);
+    expect(done).toMatchObject({ result: "added", eventId: "fresh", firstDay: "2026-12-06", view: { state: "ok" } });
+  });
+
+  it("is a child's to do too", async () => {
+    await grant("bo");
+    expect((await addCalendarEvent(bo, fika)).result).toBe("added");
+  });
+
+  it("answers with a repeating event's first time", async () => {
+    instances = [{ ...occurrence("fresh", "2026-12-06"), id: "fresh_1" }];
+
+    expect(await addCalendarEvent(anna, { ...fika, repeat: { kind: "daily" } })).toMatchObject({ eventId: "fresh_1" });
+  });
+
+  it.each([
+    ["no title", { title: " " }],
+    ["an end before the start", { endTime: "14:00" }],
+  ])("refuses %s", async (_, over) => {
+    await expect(addCalendarEvent(anna, { ...fika, ...over })).rejects.toThrow();
+    expect(writes).toEqual([]);
+  });
+
+  it("needs the right to change", async () => {
+    await grant("anna", `openid,${CALENDAR_SCOPE}`);
+
+    expect(await addCalendarEvent(anna, fika)).toEqual({ result: "needs-permission" });
+    expect(writes).toEqual([]);
+  });
+
+  it("notices a right to change that Google has taken back", async () => {
+    fail = (method, url) =>
+      adds(method, url)
+        ? { status: 403, body: { error: { errors: [{ reason: "insufficientPermissions" }] } } }
+        : undefined;
+
+    expect(await addCalendarEvent(anna, fika)).toEqual({ result: "needs-permission" });
+    expect(await storedScope()).not.toContain(CALENDAR_CHANGE_SCOPE);
+  });
+
+  it("fails when Google does not answer, having sent it once", async () => {
+    let posts = 0;
+    fail = (method, url) => (adds(method, url) ? (posts++, "offline") : undefined);
+
+    expect(await addCalendarEvent(anna, fika)).toEqual({ result: "failed" });
+    expect(posts).toBe(1);
   });
 });

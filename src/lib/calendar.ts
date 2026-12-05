@@ -18,21 +18,28 @@ export type CalendarIntent = { eventId: string; action: CalendarAction | null };
 
 const ACTION_WORDS: Record<CalendarAction, string> = { edit: "andra", remove: "ta-bort" };
 
+/** The address's word for coming back to a new event. */
+const NEW_EVENT = "ny";
+
 /**
  * What asking a family member for access sends to Better Auth, which sends them on to Google.
- * With `back`, they return to that event's sheet; the action is done only if they agreed.
+ * With `back`, they return to that event's sheet, or to a new event's form; the action is done, and
+ * the form opened, only if they agreed.
  */
-export function calendarLinkRequest(back?: { eventId: string; action: CalendarAction }) {
-  const sheet = back ? `/kalender?handelse=${encodeURIComponent(back.eventId)}` : "/kalender";
+export function calendarLinkRequest(back?: { eventId: string; action: CalendarAction } | { newEvent: true }) {
+  const event = back && "eventId" in back ? back : null;
+  const sheet = event ? `/kalender?handelse=${encodeURIComponent(event.eventId)}` : "/kalender";
   return {
     provider: "google" as const,
     scopes: [CALENDAR_SCOPE, CALENDAR_CHANGE_SCOPE],
-    callbackURL: back ? `${sheet}&gor=${ACTION_WORDS[back.action]}` : sheet,
+    callbackURL: event ? `${sheet}&gor=${ACTION_WORDS[event.action]}` : back ? `${sheet}?${NEW_EVENT}=ja` : sheet,
     errorCallbackURL: sheet,
     // A refresh token, so the calendar can be reached later: Google gives one only when asked this way.
     additionalParams: { access_type: "offline", prompt: "consent" },
   };
 }
+
+export const returnsToNewEvent = (search: string) => new URLSearchParams(search).has(NEW_EVENT);
 
 /** What to open, from the query of the address the person came back to. */
 export function returnIntent(search: string): CalendarIntent | null {

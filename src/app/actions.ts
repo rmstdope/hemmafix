@@ -373,6 +373,10 @@ async function calendarWrite(
   }
 }
 
+export async function addCalendarEvent(input: unknown) {
+  return calendarWrite(input, calendar.addCalendarEvent);
+}
+
 export async function changeCalendarEvent(input: unknown) {
   return calendarWrite(input, calendar.changeCalendarEvent);
 }

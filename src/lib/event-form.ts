@@ -1,8 +1,9 @@
 // The form that changes an event: its values as Google's event gives them, and what was changed.
 // Pure.
-import { eventTimes, type CalendarEvent, type CalendarEventTime } from "./calendar";
+import { CALENDAR_DAYS, eventTimes, type CalendarEvent, type CalendarEventTime } from "./calendar";
+import { addDays, formatTime, todayIso } from "./dates";
 import { noteParts } from "./event-notes";
-import { parseRepeat, ruleFor, weekdayOf, type CustomRepeat, type Repeat, type RepeatUnit } from "./event-repeat";
+import { daysBetween, parseRepeat, ruleFor, weekdayOf, type CustomRepeat, type Repeat, type RepeatUnit } from "./event-repeat";
 
 /** When an event is. An all-day one ends on its last day; its times are kept but not used. */
 export type EventWhen = { allDay: boolean; startDate: string; startTime: string; endDate: string; endTime: string };
@@ -99,4 +100,43 @@ export function normalized(form: EventForm): EventForm {
   const { repeat, startDate } = form;
   if (repeat.kind !== "custom" || repeat.end.kind !== "until" || repeat.end.date >= startDate) return form;
   return { ...form, repeat: { ...repeat, end: { kind: "until", date: startDate } } };
+}
+
+const DAY_MINUTES = 24 * 60;
+const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+const clock = (total: number) =>
+  `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+
+/**
+ * Where Slutar goes when Börjar is moved to `next`'s start: as long after it as in `kept`, the last
+ * whole time that did not end before it started. An all-day event keeps its number of days.
+ */
+export function movedEnd(kept: EventWhen, next: EventWhen): Pick<EventWhen, "endDate" | "endTime"> {
+  const days = daysBetween(kept.startDate, kept.endDate);
+  if (next.allDay) return { endDate: addDays(next.startDate, days), endTime: next.endTime };
+  const end = minutes(next.startTime) + days * DAY_MINUTES + minutes(kept.endTime) - minutes(kept.startTime);
+  return {
+    endDate: addDays(next.startDate, Math.floor(end / DAY_MINUTES)),
+    endTime: clock(((end % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES),
+  };
+}
+
+/** The form a new event starts from: today at the next whole hour, an hour long. */
+export function newForm(now: Date): EventForm {
+  const hour = Number(formatTime(now).slice(0, 2)) + 1;
+  const startDate = addDays(todayIso(now), Math.floor(hour / 24));
+  const startTime = clock((hour % 24) * 60);
+  const start = { allDay: false, startDate, startTime, endDate: startDate, endTime: startTime };
+  const anHour = { ...start, startTime: "00:00", endTime: "01:00" };
+  return { title: "", ...start, ...movedEnd(anHour, start), repeat: { kind: "none" }, location: "", notes: "" };
+}
+
+const monthDay = new Intl.DateTimeFormat("sv-SE", { day: "numeric", month: "long", timeZone: "UTC" });
+
+/** The note after adding; one beyond the list says from when it shows there. */
+export function addedNote(title: string, firstDay: string, today: string): string {
+  const added = `${title} är tillagd`;
+  if (firstDay <= addDays(today, CALENDAR_DAYS)) return added;
+  const from = monthDay.format(new Date(`${addDays(firstDay, -CALENDAR_DAYS)}T00:00:00Z`));
+  return `${added}. Den syns här från ${from}.`;
 }

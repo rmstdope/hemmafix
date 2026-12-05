@@ -1,19 +1,20 @@
-// Changing and removing one's own events in the family calendar, with the creator's own Google
-// access. Everything is read from Google afresh before it is written, and who may write is
+// Adding events to the family calendar, and changing and removing one's own, with the person's own
+// Google access. Everything is read from Google afresh before it is written, and who may write is
 // decided here, from what Google holds. Nothing is stored.
 import "server-only";
 import { hasChangeScope, type CalendarEventTime, type CalendarView } from "@/lib/calendar";
 import { addDays, todayIso } from "@/lib/dates";
 import { isCreator } from "@/lib/event-details";
-import { planChange, planRemoval, type Operation, type Show } from "@/lib/event-writes";
+import { planChange, planNew, planRemoval, type Operation, type Show } from "@/lib/event-writes";
 import { assertCan, type Role } from "@/lib/permissions";
-import { calendarEventChange, calendarEventRemoval } from "@/lib/validation";
+import { calendarEventChange, calendarEventNew, calendarEventRemoval } from "@/lib/validation";
 import {
   forgetCalendarReadings,
   grantOf,
   logFailure,
   loginHintFor,
   readCalendar,
+  type Grant,
   withdraw,
   withdrawChange,
   withToken,
@@ -36,6 +37,7 @@ import {
 export type CalendarWriteResult =
   | { result: "saved"; eventId: string; view: CalendarView }
   | { result: "removed"; view: CalendarView }
+  | { result: "added"; eventId: string; firstDay: string; view: CalendarView }
   | { result: "needs-permission" }
   /** The event was deleted in Google. */
   | { result: "gone" }
@@ -94,18 +96,23 @@ async function writing(
       throw error;
     }
   } catch (error) {
-    if (error instanceof AccessWithdrawn) {
-      await withdraw(grant);
-      return { result: "needs-permission" };
-    }
-    if (error instanceof ChangeRefused) {
-      await withdrawChange(grant);
-      return { result: "needs-permission" };
-    }
-    if (error instanceof AccessExpired) forgetCalendarReadings(grant);
-    logFailure(error);
-    return { result: "failed" };
+    return refused(grant, error);
   }
+}
+
+/** The answer to a write that did not happen. */
+async function refused(grant: Grant, error: unknown): Promise<CalendarWriteResult> {
+  if (error instanceof AccessWithdrawn) {
+    await withdraw(grant);
+    return { result: "needs-permission" };
+  }
+  if (error instanceof ChangeRefused) {
+    await withdrawChange(grant);
+    return { result: "needs-permission" };
+  }
+  if (error instanceof AccessExpired) forgetCalendarReadings(grant);
+  logFailure(error);
+  return { result: "failed" };
 }
 
 const instant = (time: CalendarEventTime) => Date.parse("date" in time ? time.date : time.dateTime);
@@ -138,7 +145,7 @@ async function carryOut({ token, family, target, series }: Opened, operation: Op
 }
 
 /** The id of the event the sheet is to show: a new series gives its times ids of their own. */
-async function shown({ token, target }: Opened, show: Show, made: string | null): Promise<string> {
+async function shown({ token, target }: Pick<Opened, "token" | "target">, show: Show, made: string | null): Promise<string> {
   if (show.kind === "event") return show.id;
   const seriesId = show.kind === "series" ? show.id : made!;
   try {
@@ -189,4 +196,29 @@ export async function removeCalendarEvent(viewer: Viewer, input: unknown): Promi
     await carryOut(opened, planRemoval({ event: opened.event, series: opened.series, scope }));
     return removed();
   });
+}
+
+/** Makes a new event in the family calendar; Google records the person as its creator. */
+export async function addCalendarEvent(viewer: Viewer, input: unknown): Promise<CalendarWriteResult> {
+  assertCan(viewer, "calendar:add");
+  const { body, firstDay, repeats } = planNew(calendarEventNew.parse(input));
+  const grant = await grantOf(viewer.userId);
+  if (!grant || !hasChangeScope(grant.scope)) return { result: "needs-permission" };
+  try {
+    // Only the reading is tried again with a new token: a write is never sent twice.
+    const { token, family } = await withToken(grant, async (token) => ({
+      token,
+      family: await findFamilyCalendar(token),
+    }));
+    // The new token may have shown that changing was taken back.
+    if (!hasChangeScope(grant.scope)) return { result: "needs-permission" };
+    if (!family) return { result: "failed" };
+    const made = await insertEvent(token, family, body);
+    forgetCalendarReadings();
+    const show: Show = repeats ? { kind: "series", id: made, from: firstDay } : { kind: "event", id: made };
+    const eventId = await shown({ token, target: family }, show, made);
+    return { result: "added", eventId, firstDay, view: await readCalendar(viewer, { eventId }) };
+  } catch (error) {
+    return refused(grant, error);
+  }
 }
