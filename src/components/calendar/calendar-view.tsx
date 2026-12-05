@@ -412,7 +412,8 @@ function Days({
           </ul>
         </section>
       ))}
-      {/* On a phone the room below lets the page scroll the last card clear of the note and the +. */}
+      {/* On a phone this room, with what follows, matches the cards' bottom scroll margin, so the last card
+          can be scrolled clear of the note and the +. */}
       <p className="on-sky-muted mt-5 text-center text-sm text-muted-foreground max-sm:pb-12">Visar de närmaste 14 dagarna.</p>
     </>
   );
