@@ -292,7 +292,7 @@ for (const [state, title] of [
 
 for (const [where, days, from] of [
   ["above", 0, "bottom"],
-  ["below", 13, "top"],
+  ["below", 9, "top"],
 ] as const) {
   test(`a new event ${where} what is shown is scrolled fully into view`, async ({ page, context, google }) => {
     google.events = Array.from({ length: 12 }, (_, i) => timed(`Träning ${i + 1}`, i + 1, "10:00", "11:00"));
@@ -318,5 +318,12 @@ for (const [where, days, from] of [
       expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
       expect(box.y + box.height).toBeLessThanOrEqual(foot.y);
     }).toPass({ timeout: 2_000 });
+
+    // Nor does the note, once it has slid in, lie over the card.
+    const shown = note(page, "Fika med farmor");
+    await shown.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    const over = (await shown.boundingBox())!;
+    const box = (await made.boundingBox())!;
+    expect(box.y + box.height <= over.y || box.y >= over.y + over.height).toBe(true);
   });
 }
