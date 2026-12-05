@@ -24,9 +24,8 @@ export function WaitField({
           name="waitInterval"
           aria-label="Kan göras igen efter"
           inputMode="numeric"
-          // No min or max: the browser's refusal is in its own language. The server answers instead.
+          // No required, min or max: the browser's refusal is in its own language. The server answers instead.
           step="any"
-          required
           value={interval}
           onChange={(e) => onInterval(e.target.value)}
           className="h-11 text-base md:text-sm"
