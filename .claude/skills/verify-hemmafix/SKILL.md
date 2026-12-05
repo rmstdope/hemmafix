@@ -28,7 +28,8 @@ tree is the one tool for both; run it from the tree as `node --env-file=.env scr
 <command>`, shortened to `verify-app <command>` below.
 
 What needs protecting here is the family's real home and the navigator's own data: the verify home
-is the only household you ever change.
+is the only household you ever change. Kalender there is a stand-in too (*Kalender*): never add or
+change an event in the family's real Google calendar.
 
 ## Which beads are looked at
 
@@ -102,11 +103,34 @@ so they log in once and every look after reuses it.
     and to see in Hemmet.
 - List every helper call in the report: it is part of the setup.
 
+## Kalender: the stand-in for Google
+
+`verify-app serve` also runs the end-to-end tests' stand-in for Google on `127.0.0.1:3001` and
+points the app at it, so Kalender never reads or writes the family's real calendar. Add, change and
+remove events freely. The Google login itself is still the real one. If port 3001 is taken, `serve`
+refuses to start: name the pid holding it, as with port 3000, and wait.
+
+The calendar starts empty and is filled two ways:
+
+- **Through the app**, for events of the logged-in member's own (the ones they may change and
+  remove), repeating ones included.
+- `verify-app event <days from today> <hh:mm-hh:mm|heldag> <title> [place]`, for someone else's
+  event: `verify-app event 1 10:00-11:00 "Tandläkare" "Folktandvården"`, or `verify-app event 2
+  heldag "Sportlov"`. `<days>` may be negative. Run it while the server is up; an open Kalender
+  shows it at its next look. List each call in the report.
+
+The events live in the running server's memory: stopping it empties the calendar (so Kalender has
+nothing to show under *What persists*; fill it again), and `reset` has nothing of it to remove.
+
+If Kalender shows **Se familjens kalender här**, the kept login has not given calendar access: ask
+the navigator to press **Ge tillgång med Google** (the Google pages are theirs). The stand-in cannot
+be made to fail, to withdraw access, or to hold guests: those states are gaps.
+
 ## Launching
 
 `launch_web` is `node --env-file=.env scripts/verify-app.mjs serve`, from the tree. It migrates the
-verify database to the tree, copies the static assets into the standalone build, and serves the
-merged production build on port **3000**, the one local address Google sends a login back to. The
+verify database to the tree, copies the static assets into the standalone build, starts the
+stand-in for Google (*Kalender*), and serves the merged production build on port **3000**, the one local address Google sends a login back to. The
 build itself is the verifier's `prewarm` (`pnpm build:fresh`, a build from a clean `.next`: a kept Turbopack cache served stale CSS), run by `prepare-worktree --prewarm`. Run it
 exactly as declared, in the background, and wait for `/healthz` to answer 200.
 
@@ -119,7 +143,8 @@ page names the home **Familjen (verifiering)**. Any other name means you are not
 stop.
 
 To stop the server, send SIGTERM to the `verify-app serve` process you started (it passes it on to
-the server; the pid on port 3000 is the server's, not yours), then confirm port 3000 is free.
+the server; the pid on port 3000 is the server's, not yours), then confirm ports 3000 and 3001 are
+free.
 
 ## The look, for Hemmafix
 
