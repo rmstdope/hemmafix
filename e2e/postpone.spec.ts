@@ -35,7 +35,7 @@ async function dueDateOf(title: string) {
   return row?.dueDate;
 }
 
-/** Nu: Dammsuga (late), Bädda and Vattna (today). Senare: the undated Frosta, then Rensa, Byta and Putsa. */
+/** Nu: Dammsuga (late), Bädda and Vattna (today). Senare: Rensa, Byta and Putsa. */
 async function seedBoard() {
   const room = (await seedRooms("Kök"))["Kök"]!.id;
   await seedChore({ title: "Dammsuga", roomId: room, dueDate: inDays(-2) });
@@ -44,8 +44,10 @@ async function seedBoard() {
   await seedChore({ title: "Rensa", roomId: room, dueDate: inDays(4), recurrence: null });
   await seedChore({ title: "Byta", roomId: room, dueDate: inDays(5) });
   await seedChore({ title: "Putsa", roomId: room, dueDate: inDays(7), recurrence: null });
-  await seedChore({ title: "Frosta", roomId: room, dueDate: null, recurrence: null });
+  return room;
 }
+
+const seedUndated = (roomId: string) => seedChore({ title: "Frosta", roomId, dueDate: null, recurrence: null });
 
 test("one tap moves a chore off the tab: the adult stays, the count lights, the message says where", async ({
   page,
@@ -142,16 +144,27 @@ test("focus goes to the row above after the last row, and to the tab when nothin
   await expect(nuEmpty(panel(page))).toBeVisible();
 });
 
+test("after the last dated row of Nu, focus goes to the first undated one below", async ({ page, context }) => {
+  await logIn(context, "anna", "adult");
+  await seedUndated(await seedBoard());
+  await page.goto("/");
+
+  await more(page, "Vattna").click();
+  await quickDay(page, "Vattna", 1).click();
+
+  await expect(more(page, "Frosta")).toBeFocused();
+});
+
 test("within Senare the chore moves to its new place and keeps focus", async ({ page, context }) => {
   await logIn(context, "anna", "adult");
   await seedBoard();
   await page.goto("/?flik=senare");
-  await expect(rows(page)).toHaveText([/Frosta/, /Rensa/, /Byta/, /Putsa/]);
+  await expect(rows(page)).toHaveText([/Rensa/, /Byta/, /Putsa/]);
 
   await more(page, "Byta").click();
   await quickDay(page, "Byta", 8).click();
 
-  await expect(rows(page)).toHaveText([/Frosta/, /Rensa/, /Putsa/, /Byta/]);
+  await expect(rows(page)).toHaveText([/Rensa/, /Putsa/, /Byta/]);
   const [, day, month] = formatShortDay(inDays(8)).split(" ");
   await expect(item(page, "Byta")).toContainText(`${day} ${month}`);
   await expect(more(page, "Byta")).toBeFocused();
@@ -160,7 +173,7 @@ test("within Senare the chore moves to its new place and keeps focus", async ({ 
   await expect(notice(page, moved("Byta", 8))).toBeVisible();
 
   await undo(page, moved("Byta", 8)).click();
-  await expect(rows(page)).toHaveText([/Frosta/, /Rensa/, /Byta/, /Putsa/]);
+  await expect(rows(page)).toHaveText([/Rensa/, /Byta/, /Putsa/]);
   await expect(more(page, "Byta")).toBeFocused();
 });
 
@@ -175,7 +188,7 @@ test("a tapped tab survives a postponement and a reload", async ({ page, context
   await quickDay(page, "Byta", 8).click();
   await expect(notice(page, moved("Byta", 8))).toBeVisible();
   await expect.poll(() => dueDateOf("Byta")).toBe(inDays(8));
-  await expect(rows(page)).toHaveText([/Frosta/, /Rensa/, /Putsa/, /Byta/]);
+  await expect(rows(page)).toHaveText([/Rensa/, /Putsa/, /Byta/]);
   await expect(page).toHaveURL(/[?&]flik=senare\b/);
 
   await page.reload();
@@ -264,8 +277,8 @@ test("the four buttons share a 300 px row and stay narrow on a wide window", { t
 
 test("a chore without a day has no Skjut upp, and a child has no ⌄ at all", async ({ page, context, browser }) => {
   await logIn(context, "anna", "adult");
-  await seedBoard();
-  await page.goto("/?flik=senare");
+  await seedUndated(await seedBoard());
+  await page.goto("/");
   await more(page, "Frosta").click();
   await expect(item(page, "Frosta").getByRole("button", { name: "Ändra" })).toBeVisible();
   await expect(item(page, "Frosta").getByText("Skjut upp")).toHaveCount(0);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeFilters, boardQuery, boardTabs, parseTab, splitByTab } from "./board-tabs";
+import { activeFilters, boardQuery, boardTabs, parseTab, splitByTab, tabOf } from "./board-tabs";
 
 const t = (title: string, dueDate: string | null) => ({ title, dueDate });
 const today = "2026-11-23";
@@ -17,14 +17,12 @@ describe("splitByTab", () => {
     expect(s.senare).toEqual([]);
   });
 
-  it("puts undated first, then everything later, in Senare, keeping the input order of each", () => {
-    const s = splitByTab([t("a", "2026-11-27"), t("b", "2027-01-01"), t("c", null), t("d", null)], today);
-    expect(s.senare.map((i) => i.title)).toEqual(["c", "d", "a", "b"]);
-  });
-
-  it("lists only undated, or only dated, in Senare as they came", () => {
-    expect(splitByTab([t("a", null), t("b", null)], today).senare.map((i) => i.title)).toEqual(["a", "b"]);
-    expect(splitByTab([t("c", "2026-11-27"), t("d", "2026-12-01")], today).senare.map((i) => i.title)).toEqual(["c", "d"]);
+  it("puts the undated in a group of Nu's own, keeping the input order, and none in Senare", () => {
+    const s = splitByTab([t("a", "2026-11-23"), t("b", "2026-11-27"), t("c", null), t("d", null)], today);
+    expect(s.nu.map((i) => i.title)).toEqual(["a"]);
+    expect(s.undated.map((i) => i.title)).toEqual(["c", "d"]);
+    expect(s.senare.map((i) => i.title)).toEqual(["b"]);
+    expect(tabOf(null, today)).toBe("nu");
   });
 
   it("counts days across a year boundary", () => {
