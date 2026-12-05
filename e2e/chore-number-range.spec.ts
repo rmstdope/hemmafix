@@ -1,5 +1,5 @@
-// A number outside its range in a chore form is answered by the server, in Swedish: the browser's
-// own bubble would be in the browser's language.
+// A number outside its range, or none at all, in a chore form is answered by the server, in Swedish:
+// the browser's own bubble would be in the browser's language.
 import type { Locator, Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { chore } from "../src/db/schema";
@@ -7,7 +7,8 @@ import { todayIso } from "../src/lib/dates";
 import { db, logIn, seedChore, seedRooms } from "./support/family";
 import { expect, test } from "./support/test";
 
-const OUT_OF_RANGE = [
+const REFUSED = [
+  ["", "Ange hur ofta"],
   ["0", "Minst 1"],
   ["366", "Högst 365"],
 ] as const;
@@ -18,7 +19,7 @@ const FIELDS = [
 ] as const;
 
 async function expectRefused(page: Page, form: Locator, field: string, submit: string) {
-  for (const [value, message] of OUT_OF_RANGE) {
+  for (const [value, message] of REFUSED) {
     await form.getByRole("spinbutton", { name: field }).fill(value);
     await form.getByRole("button", { name: submit }).click();
     await expect(page.getByText(message)).toBeVisible();
@@ -27,7 +28,7 @@ async function expectRefused(page: Page, form: Locator, field: string, submit: s
 }
 
 for (const { kind, field } of FIELDS) {
-  test(`adding with ${field} outside 1-365 is refused in Swedish`, async ({ page, context }) => {
+  test(`adding with ${field} empty or outside 1-365 is refused in Swedish`, async ({ page, context }) => {
     await logIn(context, "anna", "adult");
     await seedRooms("Kök");
     await page.goto("/");
@@ -48,7 +49,7 @@ const EDITED = [
 ] as const;
 
 for (const { field, columns } of EDITED) {
-  test(`saving a change with ${field} outside 1-365 is refused in Swedish`, async ({ page, context }) => {
+  test(`saving a change with ${field} empty or outside 1-365 is refused in Swedish`, async ({ page, context }) => {
     await logIn(context, "anna", "adult");
     const rooms = await seedRooms("Kök");
     const seeded = await seedChore({ title: "Torka bordet", roomId: rooms["Kök"]!.id, dueDate: todayIso() });
@@ -77,5 +78,21 @@ test("a number that is not whole is refused in Swedish", async ({ page, context 
   await form.getByRole("spinbutton", { name: "Antal" }).fill("1.5");
   await form.getByRole("button", { name: "Lägg till" }).click();
   await expect(page.getByText("Ange ett heltal")).toBeVisible();
+  expect(await db.select().from(chore)).toHaveLength(0);
+});
+
+test("adding a routine with Antal empty is refused in Swedish", async ({ page, context }) => {
+  await logIn(context, "anna", "adult");
+  await seedRooms("Kök");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ny uppgift" }).click();
+  const form = page.getByRole("form", { name: "Ny uppgift" });
+  await form.getByText("En rutin", { exact: true }).click();
+  await form.getByRole("combobox", { name: "Rutin" }).selectOption({ label: "Städa badrum" });
+  await form.getByRole("combobox", { name: "Rum" }).selectOption({ label: "Kök" });
+  await form.getByText("Återkommande", { exact: true }).click();
+  await form.getByRole("spinbutton", { name: "Antal" }).fill("");
+  await form.getByRole("button", { name: "Lägg till 5 uppgifter" }).click();
+  await expect(page.getByText("Ange hur ofta")).toBeVisible();
   expect(await db.select().from(chore)).toHaveLength(0);
 });

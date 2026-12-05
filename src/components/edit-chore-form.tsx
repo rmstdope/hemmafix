@@ -99,9 +99,8 @@ export function EditChoreForm({
               name="interval"
               aria-label="Antal"
               inputMode="numeric"
-              // No min or max: the browser's refusal is in its own language. The server answers instead.
+              // No required, min or max: the browser's refusal is in its own language. The server answers instead.
               step="any"
-              required
               value={interval}
               onChange={(e) => setInterval(e.target.value)}
               className="h-11 text-base md:text-sm"
