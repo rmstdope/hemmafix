@@ -186,7 +186,11 @@ test("an adult gives a recurring task to someone every time, or just this time",
 
   await group.getByRole("button", { name: "Alla gånger" }).click();
   await who.selectOption({ label: "Bo" });
-  await expect(page.getByText('Bo gör "Diska" alla gånger')).toBeVisible();
+  await expect(page.getByText('Bo gör ”Diska” alla gånger')).toBeVisible();
+  await expect(task).toContainText("Bo");
+  await who.selectOption({ label: "Ingen" });
+  await expect(page.getByText("Ingen har ”Diska” alla gånger")).toBeVisible();
+  await who.selectOption({ label: "Bo" });
   await expect(task).toContainText("Bo");
 
   // The switch is not remembered: closed and opened again it is on "Den här gången".
@@ -197,6 +201,8 @@ test("an adult gives a recurring task to someone every time, or just this time",
   // This time Anna does it; the next time it is Bo's again.
   await who.selectOption({ label: "Jag" });
   await expect(task).toContainText("Jag");
+  // "Jag" shows before it is saved, and a tick pressed while the row is still saving is ignored.
+  await expect(task).not.toHaveClass(/opacity-60/);
   await task.getByRole("button", { name: "Markera som klar" }).click();
   await page.getByRole("tab", { name: /^Senare,/ }).click();
   const next = item(page, "Diska");
@@ -212,7 +218,7 @@ test("an adult deletes a task", { tag: RUN_ONCE }, async ({ page, context }) => 
 
   await item(page, "Diska").getByRole("button", { name: "Mer" }).click();
   await item(page, "Diska").getByRole("button", { name: "Ta bort uppgiften" }).click();
-  await expect(page.getByText('"Diska" togs bort')).toBeVisible();
+  await expect(page.getByText('”Diska” togs bort')).toBeVisible();
   await page.reload();
   await expect(nuEmpty(page)).toBeVisible();
 });

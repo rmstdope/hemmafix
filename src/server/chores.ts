@@ -444,7 +444,7 @@ export async function completeInstance(
         throw new UserError(bonusOnlyForMessage(row.title, (who?.name ?? "").split(" ")[0] ?? ""));
       }
       const [last] = await latestTicks(tx, actor.householdId, [row.choreId]);
-      const until = last && availableAt(last.doneAt!, cooldown);
+      const until = last && !last.doneForGood && availableAt(last.doneAt!, cooldown);
       if (until && until > new Date()) throw new UserError(bonusWaitingMessage(row.title, againWhen(until, todayIso())));
     }
 
@@ -539,6 +539,7 @@ export async function uncompleteInstance(
         completedAt: choreInstance.completedAt,
         completedById: choreInstance.completedById,
         coins: choreInstance.coins,
+        doneForGood: choreInstance.doneForGood,
         archivedAt: chore.archivedAt,
         seriesAssigneeId: chore.assigneeId,
         cooldownUnit: chore.cooldownUnit,
@@ -566,7 +567,7 @@ export async function uncompleteInstance(
       )
       .limit(1);
     // A bonus chore's tick can be undone only while it is still waiting; then it is done for good.
-    if (later || waitIsOver(row, row.completedAt)) throw new UserError("Bara den senaste avbockningen kan ångras");
+    if (later || row.doneForGood || waitIsOver(row, row.completedAt)) throw new UserError("Bara den senaste avbockningen kan ångras");
 
     // Taking the tick's coins back may leave the person below zero, when they spent them. They are
     // asked first; once confirmed the undo always goes ahead (nothing bought is taken away).
@@ -587,6 +588,14 @@ export async function uncompleteInstance(
     await tx
       .delete(choreInstance)
       .where(and(eq(choreInstance.choreId, row.choreId), isNull(choreInstance.completedAt)));
+    // This was a bonus chore's latest tick, so the ones left were all over when it was made: they
+    // stay done, even if the wait has been lengthened since.
+    if (row.cooldownInterval !== null) {
+      await tx
+        .update(choreInstance)
+        .set({ doneForGood: true })
+        .where(and(eq(choreInstance.choreId, row.choreId), ne(choreInstance.id, target), isNotNull(choreInstance.completedAt)));
+    }
     // The tick is taken back, so the cheers for it go too (the instance is reused by the next tick).
     await tx.delete(highFive).where(eq(highFive.instanceId, target));
     await tx
@@ -812,6 +821,7 @@ function latestTicks(ex: Pick<typeof db, "selectDistinctOn">, householdId: strin
       doneAt: choreInstance.completedAt,
       doneById: choreInstance.completedById,
       doneByName: completer.name,
+      doneForGood: choreInstance.doneForGood,
     })
     .from(choreInstance)
     .leftJoin(completer, eq(completer.id, choreInstance.completedById))
@@ -840,7 +850,7 @@ async function withWaiting(actor: Actor, views: InstanceView[]): Promise<Instanc
   const now = new Date();
   return views.map((v) => {
     const last = ticks.get(v.choreId);
-    if (!v.cooldown || !last) return v;
+    if (!v.cooldown || !last || last.doneForGood) return v;
     const until = availableAt(last.doneAt!, v.cooldown);
     if (until <= now) return v;
     const { doneId, doneById, doneByName } = last;
@@ -867,7 +877,7 @@ export async function listRecentlyCompleted(actor: Actor, { bonus = true } = {})
       can(actor.role, "history:view-anyone") ? undefined : eq(choreInstance.completedById, actor.userId),
     ),
     {
-      isLatestTick: sql<boolean>`${choreInstance.completedAt} = max(${choreInstance.completedAt}) over (partition by ${choreInstance.choreId})`,
+      isLatestTick: sql<boolean>`${choreInstance.completedAt} = max(${choreInstance.completedAt}) over (partition by ${choreInstance.choreId}) and not ${choreInstance.doneForGood}`,
     },
   )
     .orderBy(desc(choreInstance.completedAt))

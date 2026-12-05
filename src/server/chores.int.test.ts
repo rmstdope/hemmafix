@@ -1629,6 +1629,26 @@ describe("bonus chores", () => {
     expect((await listRecentlyCompleted(f.adult)).map((d) => [d.id, d.isLatestTick])).toEqual([[row.id, false]]);
   });
 
+  it("keeps an earlier tick for good when the latest is undone after the wait was lengthened", async () => {
+    await createChore(f.adult, bonus("Diska", { coins: "10" }));
+    const first = await only();
+    await completeInstance(f.child, first.id, { offerChest: false });
+    await passTime(first.choreId);
+    const second = await only();
+    await completeInstance(f.child, second.id, { offerChest: false });
+    await editChore(f.adult, (await only()).id, bonus("Diska", { coins: "10", waitInterval: "3", waitUnit: "day" }));
+
+    await uncompleteInstance(f.adult, second.id);
+
+    expect(await only()).toMatchObject({ id: second.id, waiting: null });
+    expect((await listRecentlyCompleted(f.adult)).map((d) => [d.id, d.isLatestTick])).toEqual([[first.id, false]]);
+    await expect(uncompleteInstance(f.adult, first.id)).rejects.toThrow("Bara den senaste avbockningen kan ångras");
+    expect(await getCoinTotal(f.child)).toBe(10);
+    // Doable: ticking it again works, and only that new tick can be undone.
+    await completeInstance(f.child, second.id, { offerChest: false });
+    expect(await waitingOf()).toMatchObject({ doneId: second.id, canUndo: true });
+  });
+
   it("goes to the first of two who do it once it is back", async () => {
     await createChore(f.adult, bonus("Diska"));
     const row = await only();

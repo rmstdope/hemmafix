@@ -21,8 +21,8 @@ const quickDay = (page: Page, title: string, n: number) =>
 const pickDay = (page: Page, title: string) => item(page, title).getByRole("button", { name: "Välj dag…" });
 const dateField = (page: Page, title: string) => item(page, title).locator('input[type="date"]');
 const moved = (title: string, n: number) =>
-  `"${title}" flyttad till ${n === 0 ? "idag" : formatShortDay(inDays(n))}`;
-const back = (title: string, n: number) => `"${title}" är tillbaka på ${formatShortDay(inDays(n))}`;
+  `”${title}” flyttad till ${n === 0 ? "idag" : formatShortDay(inDays(n))}`;
+const back = (title: string, n: number) => `”${title}” är tillbaka på ${formatShortDay(inDays(n))}`;
 const notice = (page: Page, text: string) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 const undo = (page: Page, text: string) => notice(page, text).getByRole("button", { name: "Ångra", exact: true });
 

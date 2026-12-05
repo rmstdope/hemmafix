@@ -15,8 +15,8 @@ export function quickDays(dueDate: string, today: string): { day: string; label:
 }
 
 export const movedText = (title: string, day: string, today: string) =>
-  `"${title}" flyttad till ${day === today ? "idag" : formatShortDay(day)}`;
-export const restoredText = (title: string, day: string) => `"${title}" är tillbaka på ${formatShortDay(day)}`;
+  `”${title}” flyttad till ${day === today ? "idag" : formatShortDay(day)}`;
+export const restoredText = (title: string, day: string) => `”${title}” är tillbaka på ${formatShortDay(day)}`;
 
 /** The open list as it will be once the task has its new day. */
 export function moveTask<T extends Ordered>(items: T[], id: string, day: string): T[] {
