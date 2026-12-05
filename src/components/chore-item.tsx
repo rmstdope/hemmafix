@@ -114,10 +114,10 @@ export function ChoreItem({
     row?: HTMLElement | null,
   ) =>
     startTransition(async () => {
-      // Nu is cleared when this was the last row left in its (unfiltered) Nu list.
+      // Nu is cleared when this was the last row left in its (unfiltered) Nu lists, dated and undated.
       // Decided when pressed, since a row ticked at the same moment is already gone from the list by the answer.
       const nuList = row?.closest<HTMLElement>("[data-clears-nu]");
-      const lastInNu = nuList !== null && nuList !== undefined && [...nuList.children].every((li) => li === row);
+      const lastInNu = !!nuList && [...document.querySelectorAll("[data-clears-nu] > li")].every((li) => li === row);
       optimistic?.();
       let result: ActionState<CompleteReport | UndoReport>;
       try {

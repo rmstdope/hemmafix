@@ -34,6 +34,23 @@ test("ticking off a task while others are left in Nu gives no confetti", async (
   await expect(confetti(page)).toHaveCount(0);
 });
 
+test("Nu is cleared only when the undated are done too", async ({ page, context }) => {
+  await logInWithChestTaken(context, "bo", "child");
+  const rooms = await seedRooms("Kök");
+  await seedChore({ title: "Diska", roomId: rooms["Kök"]!.id, recurrence: null });
+  await seedChore({ title: "Damma", roomId: rooms["Kök"]!.id, recurrence: null, dueDate: null });
+  await page.goto("/");
+
+  await tick(page, "Diska");
+  await expect(pill(page)).toHaveText("10", { timeout: 5_000 });
+  await expect(confetti(page)).toHaveCount(0);
+  await expect(nuEmpty(page)).toHaveCount(0);
+
+  await tick(page, "Damma");
+  await expect(confetti(page)).toBeVisible();
+  await expect(nuEmpty(page)).toBeVisible();
+});
+
 test("with less motion Nu says it is cleared but nothing falls", async ({ page, context }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await oneTask(page, context);

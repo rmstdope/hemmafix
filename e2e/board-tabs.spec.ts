@@ -12,6 +12,7 @@ const inDays = (n: number) => addDays(today(), n);
 const tabs = (page: Page) => page.getByRole("tablist");
 const tab = (page: Page, name: string | RegExp) => tabs(page).getByRole("tab", { name });
 const panel = (page: Page) => page.getByRole("tabpanel");
+const undated = (page: Page) => panel(page).getByRole("list", { name: "Utan datum" });
 const item = (page: Page, title: string) => panel(page).getByRole("listitem").filter({ hasText: title });
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1000) < 640;
 
@@ -30,22 +31,25 @@ async function seedBoard() {
   return rooms;
 }
 
-test("five tabs with a count each; Nu is one list, overdue first and oldest first", async ({ page, context }) => {
+test("five tabs with a count each; Nu is overdue first, then today, then the undated under Utan datum", async ({ page, context }) => {
   await logIn(context, "anna", "adult");
   await seedBoard();
   await page.goto("/");
 
   await expect(tabs(page).getByRole("tab")).toHaveCount(5);
-  await expect(tab(page, /^Nu,/)).toHaveText("Nu4");
+  await expect(tab(page, /^Nu,/)).toHaveText("Nu5");
   await expect(tab(page, /^Imorgon,/)).toHaveText("Imorgon1");
-  await expect(tab(page, /^Senare,/)).toHaveText("Senare2");
+  await expect(tab(page, /^Senare,/)).toHaveText("Senare1");
   await expect(tab(page, /^Nu,/)).toHaveAttribute("aria-selected", "true");
-  await expect(tab(page, "Nu, 4 uppgifter")).toBeVisible();
+  await expect(tab(page, "Nu, 5 uppgifter")).toBeVisible();
   await expect(tab(page, "Imorgon, 1 uppgift")).toBeVisible();
   await expect(tab(page, new RegExp(`^${formatTabDayLong(inDays(3))}`))).toHaveText(`${formatTabDay(inDays(3))}0`);
 
-  // No dividers, and the order is overdue (oldest first) then today's.
-  await expect(panel(page).getByRole("listitem")).toHaveText([/Byta lakan/, /Vattna/, /Diska/, /Tömma/]);
+  // The dated are overdue (oldest first) then today's, with no dividers; the undated follow in their group.
+  await expect(panel(page).getByRole("listitem")).toHaveText([/Byta lakan/, /Vattna/, /Diska/, /Tömma/, /Laga/]);
+  await expect(panel(page).getByRole("heading", { name: "Utan datum" })).toBeVisible();
+  await expect(undated(page).getByRole("listitem")).toHaveText([/Laga/]);
+  await expect(item(page, "Laga")).not.toContainText(/\d+ \w+\.|Idag/);
   await expect(panel(page).getByRole("button", { name: /^(Idag|Försenade)/ })).toHaveCount(0);
   await expect(item(page, "Vattna").getByText("Igår")).toHaveClass(/text-destructive/);
   await expect(item(page, "Diska")).not.toContainText("Idag");
@@ -66,48 +70,81 @@ test("the other tabs show their day or everything later, with dates only under S
   await expect(panel(page).getByRole("listitem")).toHaveText([/Vika/]);
 
   await tab(page, /^Senare,/).click();
-  await expect(panel(page).getByRole("listitem")).toHaveText([/Laga/, /Rensa/]);
-  await expect(item(page, "Laga")).not.toContainText(/\d+ \w+\./);
+  await expect(panel(page).getByRole("listitem")).toHaveText([/Rensa/]);
   await expect(item(page, "Rensa")).toContainText(/\d+ \w+\./);
   await expect(panel(page)).not.toContainText(/Varje|Var \d|Varannan/);
 });
 
-test("Senare lists undated tasks first, oldest added first, live and when a date is removed", { tag: RUN_ONCE }, async ({ page, context }) => {
+test("Utan datum lists the undated, oldest added first, live and when a date is removed", { tag: RUN_ONCE }, async ({ page, context }) => {
   await logIn(context, "anna", "adult");
   const rooms = await seedRooms("Kök");
   const room = rooms["Kök"]!.id;
   const once = { roomId: room, recurrence: null };
-  await seedChore({ ...once, title: "Tvätta", dueDate: inDays(10) });
+  await seedChore({ ...once, title: "Tvätta", dueDate: inDays(0) });
+  await page.goto("/");
+  const heading = panel(page).getByRole("heading", { name: "Utan datum" });
+  await expect(item(page, "Tvätta")).toBeVisible();
+  await expect(heading).toHaveCount(0);
+
+  // Added on another device: the group appears, and Nu counts it without turning red.
+  const arrive = async () => {
+    const [home] = await db.select({ id: household.id }).from(household);
+    await db.execute(sql`select pg_notify('hemmafix_tasks', ${home!.id})`);
+  };
   await seedChore({ ...once, title: "Rensa", dueDate: null });
   await seedChore({ ...once, title: "Byta", dueDate: null });
-  await page.goto("/");
-  await tab(page, /^Senare,/).click();
-  const rows = panel(page).getByRole("listitem");
-  await expect(rows).toHaveText([/Rensa/, /Byta/, /Tvätta/]);
+  await arrive();
+  const rows = undated(page).getByRole("listitem");
+  await expect(rows).toHaveText([/Rensa/, /Byta/]);
+  await expect(heading).toBeVisible();
+  await expect(tab(page, /^Nu,/)).toHaveText("Nu3");
+  await expect(tab(page, /^Nu,/).locator("span").last()).not.toHaveClass(/text-destructive/);
 
-  // Added on another device: it goes in last among the undated.
   await seedChore({ ...once, title: "Sortera", dueDate: null });
-  const [home] = await db.select({ id: household.id }).from(household);
-  await db.execute(sql`select pg_notify('hemmafix_tasks', ${home!.id})`);
-  await expect(rows).toHaveText([/Rensa/, /Byta/, /Sortera/, /Tvätta/]);
-  await expect(tab(page, /^Senare,/)).toHaveText("Senare4");
+  await arrive();
+  await expect(rows).toHaveText([/Rensa/, /Byta/, /Sortera/]);
 
+  const setDate = async (title: string, date: string) => {
+    await item(page, title).getByRole("button", { name: "Mer" }).click();
+    await item(page, title).getByRole("button", { name: "Ändra" }).click();
+    const form = page.getByRole("form", { name: `Ändra ${title}` });
+    await form.getByLabel("Klart senast").fill(date);
+    await form.getByRole("button", { name: "Spara" }).click();
+  };
   // The oldest of all loses its date: it has waited the shortest as undated.
-  await item(page, "Tvätta").getByRole("button", { name: "Mer" }).click();
-  await item(page, "Tvätta").getByRole("button", { name: "Ändra" }).click();
-  const form = page.getByRole("form", { name: "Ändra Tvätta" });
-  await form.getByLabel("Klart senast").fill("");
-  await form.getByRole("button", { name: "Spara" }).click();
-  await expect(item(page, "Tvätta")).not.toContainText(formatDue(inDays(10), today())!.label);
+  await setDate("Tvätta", "");
   await expect(rows).toHaveText([/Rensa/, /Byta/, /Sortera/, /Tvätta/]);
+  await expect(item(page, "Tvätta")).not.toContainText(formatDue(inDays(0), today())!.label);
 
-  // A date takes a task out of the top, to its date's place.
-  await item(page, "Rensa").getByRole("button", { name: "Mer" }).click();
-  await item(page, "Rensa").getByRole("button", { name: "Ändra" }).click();
-  const dated = page.getByRole("form", { name: "Ändra Rensa" });
-  await dated.getByLabel("Klart senast").fill(inDays(20));
-  await dated.getByRole("button", { name: "Spara" }).click();
-  await expect(rows).toHaveText([/Byta/, /Sortera/, /Tvätta/, /Rensa/]);
+  // A date takes a task out of the group, to its date's tab.
+  await setDate("Rensa", inDays(20));
+  await expect(rows).toHaveText([/Byta/, /Sortera/, /Tvätta/]);
+  await expect(tab(page, /^Senare,/)).toHaveText("Senare1");
+
+  // The last of the group takes the heading with it.
+  for (const title of ["Byta", "Sortera", "Tvätta"]) await setDate(title, inDays(20));
+  await expect(heading).toHaveCount(0);
+  await expect(panel(page).getByText("🎉 Allt i Nu är klart!")).toBeVisible();
+});
+
+test("with only undated left Nu is just the group, filtered too", async ({ page, context }) => {
+  await logIn(context, "anna", "adult");
+  const rooms = await seedRooms("Kök", "Hall");
+  await seedChore({ title: "Laga", roomId: rooms["Hall"]!.id, dueDate: null, recurrence: null });
+  await seedChore({ title: "Diska", roomId: rooms["Kök"]!.id, dueDate: inDays(0), recurrence: null });
+  await page.goto("/?rum=" + rooms["Hall"]!.id);
+
+  const heading = panel(page).getByRole("heading", { name: "Utan datum" });
+  await expect(undated(page).getByRole("listitem")).toHaveText([/Laga/]);
+  await expect(panel(page).getByRole("listitem")).toHaveCount(1);
+  await expect(panel(page).getByText("Inga uppgifter här.")).toHaveCount(0);
+  await expect(heading).toHaveCSS("white-space", "nowrap");
+  await expect(heading.locator("..")).toHaveCSS("margin-top", "0px");
+
+  await db.execute(sql`delete from chore where title = 'Diska'`);
+  await page.goto("/");
+  await expect(undated(page).getByRole("listitem")).toHaveText([/Laga/]);
+  await expect(panel(page).getByText("🎉 Allt i Nu är klart!")).toHaveCount(0);
 });
 
 test("Nu's count is grey when nothing is overdue, and a zero is grey", async ({ page, context }) => {
@@ -164,9 +201,9 @@ test("a tapped tab survives a tick off and a reload", async ({ page, context }) 
   await tab(page, /^Senare,/).click();
   await expect(page).toHaveURL(/[?&]flik=senare\b/);
 
-  await item(page, "Laga").getByRole("button", { name: "Markera som klar" }).click();
+  await item(page, "Rensa").getByRole("button", { name: "Markera som klar" }).click();
   // The count comes from the server's render, so the action's refresh has landed.
-  await expect(tab(page, /^Senare,/)).toHaveText("Senare1");
+  await expect(tab(page, /^Senare,/)).toHaveText("Senare0");
   await expect(page).toHaveURL(/[?&]flik=senare\b/);
 
   await page.reload();
@@ -259,8 +296,8 @@ test("the filter panel: labels, applies at once, badge and chips, Rensa filter, 
   await expect(page.getByRole("button", { name: "Rensa filter" })).toHaveCount(0);
 
   await page.getByRole("combobox", { name: "Rum" }).selectOption({ label: "Hall" });
-  await expect(tab(page, /^Nu,/)).toHaveText("Nu0");
-  await expect(tab(page, /^Senare,/)).toHaveText("Senare1");
+  await expect(tab(page, /^Nu,/)).toHaveText("Nu1");
+  await expect(tab(page, /^Senare,/)).toHaveText("Senare0");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("combobox", { name: "Rum" })).toBeHidden();
   await expect(button).toBeFocused();
@@ -274,13 +311,13 @@ test("the filter panel: labels, applies at once, badge and chips, Rensa filter, 
   await expect(page.getByRole("button", { name: "Filtrera, 2 filter på" })).toBeVisible();
   await page.getByRole("button", { name: "Rensa filter" }).click();
   await expect(page.getByRole("button", { name: "Filtrera", exact: true })).toBeVisible();
-  await expect(tab(page, /^Nu,/)).toHaveText("Nu4");
+  await expect(tab(page, /^Nu,/)).toHaveText("Nu5");
 
   // The panel is still open after Rensa filter.
   await page.getByRole("combobox", { name: "Rum" }).selectOption({ label: "Kök" });
   await page.getByRole("button", { name: "Filtrera, 1 filter på" }).click();
   await page.getByRole("button", { name: "Ta bort filtret Kök" }).click();
-  await expect(tab(page, /^Senare,/)).toHaveText("Senare2");
+  await expect(tab(page, /^Senare,/)).toHaveText("Senare1");
 });
 
 test("changing the filter keeps the tab", async ({ page, context }) => {
@@ -291,6 +328,8 @@ test("changing the filter keeps the tab", async ({ page, context }) => {
   await page.getByRole("button", { name: "Filtrera" }).click();
   await page.getByRole("combobox", { name: "Rum" }).selectOption({ label: "Hall" });
   await expect(tab(page, /^Senare,/)).toHaveAttribute("aria-selected", "true");
+  await expect(panel(page).getByText("Inga uppgifter här.")).toBeVisible();
+  await tab(page, /^Nu,/).click();
   await expect(panel(page).getByRole("listitem")).toHaveText([/Laga/]);
 });
 

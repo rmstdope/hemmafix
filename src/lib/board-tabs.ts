@@ -8,30 +8,27 @@ export function parseTab(raw: string | null | undefined): TabKey {
   return TAB_KEYS.find((k) => k === raw) ?? "nu";
 }
 
-export type TabSplit<T> = { nu: T[]; d1: T[]; d2: T[]; d3: T[]; senare: T[] };
+/** `nu` and `undated` are the two groups of the Nu tab. */
+export type TabSplit<T> = { nu: T[]; undated: T[]; d1: T[]; d2: T[]; d3: T[]; senare: T[] };
 
-/** The tab a task with this due date is on. */
+/** The tab a task with this due date is on; an undated one is on Nu until it is done or dated. */
 export function tabOf(dueDate: string | null, today: string): TabKey {
-  if (dueDate === null || dueDate > addDays(today, 3)) return "senare";
-  if (dueDate <= today) return "nu";
+  if (dueDate === null || dueDate <= today) return "nu";
+  if (dueDate > addDays(today, 3)) return "senare";
   if (dueDate === addDays(today, 1)) return "imorgon";
   return dueDate === addDays(today, 2) ? "d2" : "d3";
 }
 
 /**
- * Splits open tasks over the tabs: Nu (overdue and today), tomorrow and the two days after it,
- * and Senare (undated first, so they are not forgotten, then later). The input order is kept inside
- * each tab, and inside each of Senare's two groups.
+ * Splits open tasks over the tabs: Nu (overdue and today, then the undated in a group of their
+ * own), tomorrow and the two days after it, and Senare. The input order is kept inside each.
  */
 export function splitByTab<T extends { dueDate: string | null }>(items: T[], today: string): TabSplit<T> {
-  const split: TabSplit<T> = { nu: [], d1: [], d2: [], d3: [], senare: [] };
-  const later: T[] = [];
+  const split: TabSplit<T> = { nu: [], undated: [], d1: [], d2: [], d3: [], senare: [] };
   for (const item of items) {
     const tab = tabOf(item.dueDate, today);
-    if (tab === "senare" && item.dueDate !== null) later.push(item);
-    else split[tab === "imorgon" ? "d1" : tab].push(item);
+    split[item.dueDate === null ? "undated" : tab === "imorgon" ? "d1" : tab].push(item);
   }
-  split.senare.push(...later);
   return split;
 }
 
@@ -40,7 +37,7 @@ export type BoardTab = { key: TabKey; name: string; ariaLabel: string; count: nu
 const tasks = (n: number) => (n === 0 ? "inga uppgifter" : n === 1 ? "1 uppgift" : `${n} uppgifter`);
 
 /** The five tabs with their words, in order; `overdueInNu` turns the Nu count red. */
-export function boardTabs(today: string, counts: Record<keyof TabSplit<unknown>, number>, overdueInNu: boolean): BoardTab[] {
+export function boardTabs(today: string, counts: Record<Exclude<keyof TabSplit<unknown>, "undated">, number>, overdueInNu: boolean): BoardTab[] {
   const d2 = addDays(today, 2);
   const d3 = addDays(today, 3);
   const rows: [TabKey, string, string, number][] = [
