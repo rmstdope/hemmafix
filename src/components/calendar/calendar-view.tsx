@@ -71,7 +71,8 @@ export function CalendarView({ loginHint }: { loginHint?: string }) {
 
   useEffect(() => {
     if (!added) return;
-    document.querySelector(`[data-event="${CSS.escape(added)}"]`)?.scrollIntoView({ block: "nearest" });
+    // The card's box, not its button, holds the margins that keep it clear of the header and the +.
+    document.querySelector(`[data-event="${CSS.escape(added)}"]`)?.closest("li")?.scrollIntoView({ block: "nearest" });
     const timer = setTimeout(() => setAdded(null), OUTLINE_MS);
     return () => clearTimeout(timer);
   }, [added]);
@@ -395,7 +396,7 @@ function Days({
                 key={event.id}
                 data-ended={event.ended || undefined}
                 data-added={event.id === added || undefined}
-                className="scroll-my-20 rounded-xl border bg-card wrap-anywhere data-added:ring-3 data-added:ring-primary data-ended:opacity-45"
+                className="scroll-mt-[calc(var(--bar-under,0px)+0.5rem)] scroll-mb-[calc(var(--parts-bar-h)+env(safe-area-inset-bottom)+5rem)] rounded-xl border bg-card wrap-anywhere data-added:ring-3 data-added:ring-primary data-ended:opacity-45"
               >
                 <button
                   type="button"
