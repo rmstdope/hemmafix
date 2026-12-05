@@ -249,16 +249,28 @@ const eventRepeat = z.union([
   }),
 ]);
 const eventScope = z.enum(SCOPES).optional();
+const eventTitle = z.string().max(1024, "Max 1024 tecken");
+const eventLocation = z.string().max(1024, "Max 1024 tecken");
+const eventNotes = z.string().max(8192, "Max 8192 tecken");
+/** What the form sends when a new event is added. */
+export const calendarEventNew = z
+  .object({
+    title: eventTitle.trim().min(1, "Skriv vad som händer."),
+    repeat: eventRepeat,
+    location: eventLocation,
+    notes: eventNotes,
+  })
+  .and(eventWhen);
 /** What the form sends when an event is saved: only the fields that were changed. */
 export const calendarEventChange = z.object({
   eventId: calendarEventId,
   scope: eventScope,
   changes: z.object({
-    title: z.string().max(1024, "Max 1024 tecken").optional(),
+    title: eventTitle.optional(),
     when: eventWhen.optional(),
     repeat: eventRepeat.optional(),
-    location: z.string().max(1024, "Max 1024 tecken").optional(),
-    notes: z.string().max(8192, "Max 8192 tecken").optional(),
+    location: eventLocation.optional(),
+    notes: eventNotes.optional(),
   }),
 });
 export const calendarEventRemoval = z.object({ eventId: calendarEventId, scope: eventScope });

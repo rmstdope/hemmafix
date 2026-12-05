@@ -57,8 +57,8 @@ export function PermissionBox({ onContinue, ...box }: Box & { onContinue: () => 
   return (
     <Question {...box} title="Ge Hemmafix rätt att ändra" action="Fortsätt till Google" onAction={onContinue}>
       <p>
-        För att ändra eller ta bort det du har skapat behöver Hemmafix få ändra i familjekalendern. Du godkänner det
-        hos Google.
+        För att lägga till, ändra eller ta bort händelser behöver Hemmafix få ändra i familjekalendern. Du godkänner
+        det hos Google.
       </p>
     </Question>
   );
@@ -170,6 +170,14 @@ export function DiscardBox({ onDiscard, ...box }: Box & { onDiscard: () => void 
   return (
     <Question {...box} title="Släng ändringarna?" safe="Fortsätt ändra" action="Släng" danger onAction={onDiscard}>
       <p>Det du har ändrat sparas inte.</p>
+    </Question>
+  );
+}
+
+export function DiscardNewBox({ onDiscard, ...box }: Box & { onDiscard: () => void }) {
+  return (
+    <Question {...box} title="Släng händelsen?" safe="Fortsätt fylla i" action="Släng" danger onAction={onDiscard}>
+      <p>Det du har fyllt i sparas inte.</p>
     </Question>
   );
 }

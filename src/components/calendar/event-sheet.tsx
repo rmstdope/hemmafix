@@ -123,7 +123,7 @@ export function EventSheet({
       return setBox({ permissionFor: action });
     }
     setBox(null);
-    if (answer.result === "failed") return failed();
+    if (answer.result !== "gone") return failed();
     setForm(null);
     onGone();
   }

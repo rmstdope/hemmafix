@@ -24,7 +24,7 @@ const part = (page: Page, group: "Börjar" | "Slutar", name: "Datum" | "Tid") =>
   sheet(page).getByRole("group", { name: group, exact: true }).getByLabel(name);
 const note = (page: Page, text: string) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 const dot = (page: Page) => page.getByRole("navigation", { name: "Delar" }).locator("[data-calendar-dot]");
-const invitation = (page: Page) => page.getByRole("heading", { name: "Ändra dina händelser här" });
+const invitation = (page: Page) => page.getByRole("heading", { name: "Lägg till och ändra händelser här" });
 /** A change in Google reaches an open page with the next look, well within this. */
 const LIVE = { timeout: 25_000 };
 
@@ -86,7 +86,7 @@ for (const [action, then] of [
     await expect(invitation(page)).toBeVisible();
     await expect(
       page.getByText(
-        "Ge Hemmafix rätt att ändra i familjekalendern, så kan du ändra eller ta bort det du själv har skapat.",
+        "Ge Hemmafix rätt att ändra i familjekalendern, så kan du lägga till händelser och ändra eller ta bort det du själv har skapat.",
       ),
     ).toBeVisible();
     await expect(button(page, "Ge tillgång med Google")).toBeVisible();
@@ -97,7 +97,7 @@ for (const [action, then] of [
     await button(page, action).click();
     const asked = box(page, "Ge Hemmafix rätt att ändra");
     await expect(asked).toContainText(
-      "För att ändra eller ta bort det du har skapat behöver Hemmafix få ändra i familjekalendern. Du godkänner det hos Google.",
+      "För att lägga till, ändra eller ta bort händelser behöver Hemmafix få ändra i familjekalendern. Du godkänner det hos Google.",
     );
     await expect(button(page, "Avbryt")).toBeFocused();
     await page.keyboard.press("Escape");

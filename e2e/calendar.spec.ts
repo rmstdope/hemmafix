@@ -38,7 +38,7 @@ test("someone without access is reminded everywhere, invited, and sent to Google
   await expect(heading(page, "Se familjens kalender här")).toBeVisible();
   await expect(
     page.getByText(
-      "Ge Hemmafix tillgång till familjekalendern i ditt Google-konto, så ser du vad som händer de närmaste 14 dagarna och kan ändra det du själv har skapat.",
+      "Ge Hemmafix tillgång till familjekalendern i ditt Google-konto, så ser du vad som händer de närmaste 14 dagarna och kan lägga till händelser och ändra det du själv har skapat.",
     ),
   ).toBeVisible();
   await expect(page.getByText("Hemlig")).toHaveCount(0);
