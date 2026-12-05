@@ -1,16 +1,22 @@
-import { execFile } from "node:child_process";
+import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { createServer, type AddressInfo, type Server } from "node:net";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import postgres from "postgres";
-import { afterAll, describe, expect, inject, it } from "vitest";
+import { afterAll, afterEach, describe, expect, inject, it, vi } from "vitest";
 import { databaseUrl, dropDatabase } from "../../test/database.mjs";
 
 const run = promisify(execFile);
 // Under the run's prefix, so a killed run's leftover is swept by the next one.
 const scratch = `${inject("testDbPrefix")}verifyapp${randomBytes(2).toString("hex")}`;
-const verifyApp = async (command: string) => {
-  const { stdout } = await run(process.execPath, ["scripts/verify-app.mjs", command], {
-    env: { ...process.env, VERIFY_APP_DB: scratch },
+const script = resolve("scripts/verify-app.mjs");
+const verifyApp = async (command: string, args: string[] = [], env: Record<string, string> = {}) => {
+  const { stdout } = await run(process.execPath, [script, command, ...args], {
+    env: { ...process.env, VERIFY_APP_DB: scratch, ...env },
   });
   return stdout;
 };
@@ -87,6 +93,115 @@ describe("verify-app reset", () => {
       expect(await sql`select 1 from badge_epoch`).toHaveLength(1);
     } finally {
       await sql.end();
+    }
+  });
+});
+
+/** A port nothing listens on, and the server holding it until it is closed. */
+async function holdPort() {
+  const server = createServer();
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  return { port: (server.address() as AddressInfo).port, server };
+}
+const close = (server: Server) => new Promise((done) => server.close(done));
+
+describe("verify-app serve", () => {
+  const dirs: string[] = [];
+  let served: ChildProcess | undefined;
+
+  afterEach(async () => {
+    if (served && served.exitCode === null && served.signalCode === null) {
+      const gone = new Promise((done) => served!.once("exit", done));
+      served.kill("SIGTERM");
+      await gone;
+    }
+    served = undefined;
+    for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true });
+  });
+
+  /** A tree whose "build" only writes down the environment it was started with. */
+  async function fakeTree() {
+    const dir = await mkdtemp(join(tmpdir(), "verify-app-"));
+    dirs.push(dir);
+    for (const sub of [".next/standalone", ".next/static", "public"]) await mkdir(join(dir, sub), { recursive: true });
+    await symlink(resolve("drizzle"), join(dir, "drizzle"));
+    await writeFile(
+      join(dir, ".next/standalone/server.js"),
+      `require("node:fs").writeFileSync("env.tmp", JSON.stringify(process.env));
+       require("node:fs").renameSync("env.tmp", "env.json");
+       setInterval(() => {}, 1000);`,
+    );
+    return dir;
+  }
+
+  function serve(cwd: string, port: number) {
+    const child = spawn(process.execPath, [script, "serve"], {
+      cwd,
+      stdio: ["ignore", "ignore", "pipe"],
+      env: {
+        ...process.env,
+        VERIFY_APP_DB: scratch,
+        VERIFY_APP_GOOGLE_PORT: String(port),
+        // Whatever the shell holds, the app must get the stand-in.
+        GOOGLE_API_ORIGIN: "https://www.googleapis.com",
+      },
+    });
+    served = child;
+    return child;
+  }
+
+  it("points the app at a stand-in for Google that the helper can fill", { timeout: 30_000 }, async () => {
+    const { port, server } = await holdPort();
+    await close(server);
+    const dir = await fakeTree();
+    serve(dir, port);
+    await vi.waitFor(() => expect(existsSync(join(dir, "env.json"))).toBe(true), { timeout: 20_000 });
+    const origin: string = JSON.parse(await readFile(join(dir, "env.json"), "utf8")).GOOGLE_API_ORIGIN;
+    expect(origin).toBe(`http://127.0.0.1:${port}`);
+
+    // The member who has logged in, whose events the app's own new ones must be.
+    const sql = postgres(databaseUrl(scratch), { max: 1 });
+    try {
+      await sql`insert into "user" (id, name, email) values ('u-cal', 'Kim', 'kim@example.com')`;
+      await sql`insert into account (id, account_id, provider_id, user_id) values ('a-cal', 'g-cal', 'google', 'u-cal')`;
+      await sql`insert into session (id, token, user_id, expires_at, updated_at) values ('s-cal', 't-cal', 'u-cal', now() + interval '1 day', now())`;
+    } finally {
+      await sql.end();
+    }
+
+    const env = { VERIFY_APP_GOOGLE_PORT: String(port) };
+    await verifyApp("event", ["1", "10:00-11:00", "Tandläkare", "Folktandvården"], env);
+    await verifyApp("event", ["2", "heldag", "Sportlov"], env);
+
+    const calendars = await (await fetch(`${origin}/calendar/v3/users/me/calendarList`)).json();
+    const family = calendars.items.map((c: { id: string }) => c.id).find((id: string) => id.endsWith("@group.calendar.google.com"));
+    const events = `${origin}/calendar/v3/calendars/${encodeURIComponent(family)}/events`;
+    // As the app adds one: no creator named.
+    const day = { date: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10) };
+    await fetch(events, { method: "POST", body: JSON.stringify({ summary: "Egen", start: day, end: day }) });
+
+    const range = new URLSearchParams({ timeMin: "2000-01-01T00:00:00Z", timeMax: "2100-01-01T00:00:00Z" });
+    const { items } = await (await fetch(`${events}?${range}`)).json();
+    expect(items).toMatchObject([
+      { summary: "Tandläkare", location: "Folktandvården", creator: { email: "annan@verify.invalid" } },
+      { summary: "Sportlov", start: { date: expect.any(String) }, creator: { email: "annan@verify.invalid" } },
+      { summary: "Egen", creator: { email: "kim@example.com" } },
+    ]);
+  });
+
+  it("does not start the app when the stand-in cannot listen", { timeout: 30_000 }, async () => {
+    const { port, server } = await holdPort();
+    try {
+      const dir = await fakeTree();
+      const child = serve(dir, port);
+      let said = "";
+      child.stderr!.on("data", (chunk) => (said += chunk));
+      const code = await new Promise((done) => child.once("close", done));
+      expect(code).toBe(1);
+      expect(said).toContain(`port ${port}`);
+      expect(existsSync(join(dir, "env.json"))).toBe(false);
+    } finally {
+      await close(server);
     }
   });
 });

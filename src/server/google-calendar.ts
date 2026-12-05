@@ -18,7 +18,8 @@ const TIMEOUT_MS = 10_000;
 /** More pages than any family fills in two weeks; it stops a Google that never says "last page". */
 const MAX_PAGES = 20;
 
-// `GOOGLE_API_ORIGIN` is for the end-to-end tests' stand-in for Google; it is unset everywhere else.
+// `GOOGLE_API_ORIGIN` is for the stand-in for Google of the end-to-end tests and of a verification
+// (scripts/verify-app.mjs); it is unset everywhere else.
 const tokenUrl = () => {
   const origin = process.env.GOOGLE_API_ORIGIN;
   return origin ? `${origin}/token` : "https://oauth2.googleapis.com/token";

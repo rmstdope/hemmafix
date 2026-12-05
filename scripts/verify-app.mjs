@@ -2,6 +2,8 @@
 // Used by the `verify-hemmafix` skill and declared as `launch_web` in .cerebro/project.conf.
 //
 //   node --env-file=.env scripts/verify-app.mjs serve                 migrate, then serve the build on :3000
+//   node --env-file=.env scripts/verify-app.mjs event <days> <hh:mm-hh:mm|heldag> <title> [place]
+//                                                                    someone else's event in the family calendar
 //   node --env-file=.env scripts/verify-app.mjs status                who is in the home, the logins that still work, row counts
 //   node --env-file=.env scripts/verify-app.mjs role <email> <adult|child>
 //   node --env-file=.env scripts/verify-app.mjs member <name> <adult|child>   a family member who never logs in
@@ -10,11 +12,16 @@
 // The database lives on the same local server as DATABASE_URL and is never dropped: its users,
 // accounts and sessions survive every reset, so the navigator's Google login (60 days, renewed on
 // use) carries over from one look to the next. Everything else in the home is emptied by `reset`.
+//
+// Google Calendar is never the family's real one here: `serve` runs the end-to-end tests' stand-in
+// for Google beside the app. It holds its events in memory, so stopping the server empties it.
 import { spawn } from "node:child_process";
 import { cpSync, existsSync, readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
+import { build } from "esbuild";
 import postgres from "postgres";
 
 // VERIFY_APP_DB is for the integration test, so it never touches the real verify home.
@@ -24,6 +31,9 @@ if (VERIFY_DB !== "hemmafix_verify" && !/^hemmafix_test_[a-z0-9_]+$/.test(VERIFY
   process.exit(1);
 }
 const PORT = "3000"; // the only local port Google redirects back to
+// VERIFY_APP_GOOGLE_PORT is for the integration test, so it never meets a running verification.
+const GOOGLE_PORT = Number(process.env.VERIFY_APP_GOOGLE_PORT ?? 3001);
+const GOOGLE_ORIGIN = `http://127.0.0.1:${GOOGLE_PORT}`;
 // Its own name, so a page showing it is known to be the verify home and not the dev or real one.
 const HOME_NAME = "Familjen (verifiering)";
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
@@ -98,12 +108,44 @@ async function ensureDatabase(quiet = false) {
   return url;
 }
 
+/** The tests' stand-in for Google. It is TypeScript importing `src/`, so it is bundled to load it. */
+async function standIn() {
+  const bundle = await build({
+    entryPoints: [fileURLToPath(new URL("../e2e/support/google-server.ts", import.meta.url))],
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    write: false,
+  });
+  return import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString("base64")}`);
+}
+
+/** Who a new event is made by, as Google would say: the one who has logged in with Google here. It
+ * assumes there is only that one; with more, the session renewed last is a guess. */
+async function loggedIn(url) {
+  return withSql(url, async (sql) => {
+    const [found] = await sql`select u.email from "user" u
+      join account a on a.user_id = u.id and a.provider_id = 'google'
+      left join session s on s.user_id = u.id
+      order by s.updated_at desc nulls last limit 1`;
+    return found && { email: found.email };
+  });
+}
+
 async function serve() {
   if (!existsSync(".next/standalone/server.js")) fail("no build: run `pnpm build:fresh` first (the verifier's prewarm)");
   const url = await ensureDatabase();
   // As the production image and the e2e server do: the standalone server serves these from its own folder.
   cpSync("public", ".next/standalone/public", { recursive: true });
   cpSync(".next/static", ".next/standalone/.next/static", { recursive: true });
+  // Before the app: without its stand-in it must not run at all.
+  const { startGoogleOn } = await standIn();
+  const google = await startGoogleOn({ port: GOOGLE_PORT, host: "127.0.0.1" }).catch((error) =>
+    fail(`the stand-in for Google cannot listen on port ${GOOGLE_PORT}: ${error.message}`),
+  );
+  // A throw in the stand-in would end this process and leave the app running without it.
+  google.whoAmI = () =>
+    loggedIn(url).catch((error) => console.error(`verify-app: cannot tell who is logged in: ${error.message}`));
   const child = spawn(process.execPath, [".next/standalone/server.js"], {
     stdio: "inherit",
     env: {
@@ -114,11 +156,30 @@ async function serve() {
       BETTER_AUTH_URL: `http://localhost:${PORT}`,
       HOUSEHOLD_NAME: HOME_NAME,
       TZ: "Europe/Stockholm", // as in the image
+      GOOGLE_API_ORIGIN: GOOGLE_ORIGIN, // last, so nothing set elsewhere reaches the real calendar
     },
   });
   for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal));
   child.on("exit", (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
   console.log(`verify-app: Open http://localhost:${PORT}/`);
+}
+
+async function event(days, when, title, place) {
+  const times = /^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/.test(when ?? "") ? when.split("-") : null;
+  if (!/^-?\d+$/.test(days ?? "") || !(when === "heldag" || (times && times[0] < times[1])) || !title) {
+    fail("usage: event <days from today> <hh:mm-hh:mm|heldag> <title> [place]");
+  }
+  const { FAMILY_CALENDAR, allDay, timed } = await standIn();
+  const made = times
+    ? timed(title, Number(days), times[0], times[1], place)
+    : allDay(title, Number(days), 1, place);
+  const url = `${GOOGLE_ORIGIN}/calendar/v3/calendars/${encodeURIComponent(FAMILY_CALENDAR)}/events`;
+  const response = await fetch(url, {
+    method: "POST",
+    body: JSON.stringify({ ...made, creator: { email: "annan@verify.invalid", displayName: "Någon annan" } }),
+  }).catch(() => fail(`no stand-in for Google on ${GOOGLE_ORIGIN}: start \`serve\` first`));
+  if (!response.ok) fail(`the stand-in for Google answered ${response.status}`);
+  console.log(`verify-app: added ${title} to the stand-in family calendar`);
 }
 
 async function status() {
@@ -180,6 +241,9 @@ async function reset() {
 }
 
 const [command, ...args] = process.argv.slice(2);
-const commands = { serve, status, reset, role: () => role(...args), member: () => member(...args) };
-if (!commands[command]) fail("usage: verify-app.mjs serve | status | reset | role <email> <adult|child> | member <name> <adult|child>");
+const commands = { serve, status, reset, role: () => role(...args), member: () => member(...args), event: () => event(...args) };
+if (!commands[command]) fail(
+  "usage: verify-app.mjs serve | status | reset | role <email> <adult|child> | member <name> <adult|child> | " +
+    "event <days> <hh:mm-hh:mm|heldag> <title> [place]",
+);
 await commands[command]();
