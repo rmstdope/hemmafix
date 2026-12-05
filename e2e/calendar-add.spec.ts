@@ -262,3 +262,30 @@ test("at 320px the form fits, with its buttons in view", { tag: RUN_ONCE }, asyn
   await expect(note(page, `${long} är tillagd`)).toBeVisible();
   expect(await note(page, long).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
+
+test("the + stays at the lower right also when the calendar is empty", async ({ page, context, google }) => {
+  google.events = [];
+  await openAsAnna({ page, context });
+  await expect(page.getByRole("heading", { name: "Inget i kalendern" })).toBeVisible();
+  const button = (await plus(page).boundingBox())!;
+  const column = (await page.getByRole("main").boundingBox())!;
+  const bar = await page.getByRole("navigation", { name: "Delar" }).boundingBox();
+  const height = page.viewportSize()!.height;
+  // On a phone the parts are a bar along the bottom, which the + sits above.
+  const floor = bar && bar.y > height / 2 ? bar.y : height;
+  expect(floor - (button.y + button.height)).toBeLessThanOrEqual(24);
+  expect(button.y + button.height).toBeLessThanOrEqual(floor);
+  expect(column.x + column.width - (button.x + button.width)).toBeLessThanOrEqual(24);
+});
+
+for (const [state, title] of [
+  ["down", "Kunde inte hämta kalendern"],
+  ["withdrawn", "Se familjens kalender här"],
+] as const) {
+  test(`there is no + under "${title}"`, { tag: RUN_ONCE }, async ({ page, context, google }) => {
+    google[state] = true;
+    await openAsAnna({ page, context });
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await expect(plus(page)).toHaveCount(0);
+  });
+}
