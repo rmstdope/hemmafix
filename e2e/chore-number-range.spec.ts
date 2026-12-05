@@ -17,11 +17,26 @@ const FIELDS = [
   { kind: "Bonus", field: "Kan göras igen efter" },
 ] as const;
 
+// toBeVisible() does not see what covers an element, and the add form's dialog covers the whole
+// page's notices: ask the browser what is on top at the middle of the notice.
+async function expectUncovered(page: Page, message: string) {
+  const notice = page.locator("[data-sonner-toast]").filter({ hasText: message }).last();
+  await expect(notice).toBeVisible();
+  await expect
+    .poll(() =>
+      notice.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      }),
+    )
+    .toBe(true);
+}
+
 async function expectRefused(page: Page, form: Locator, field: string, submit: string) {
   for (const [value, message] of OUT_OF_RANGE) {
     await form.getByRole("spinbutton", { name: field }).fill(value);
     await form.getByRole("button", { name: submit }).click();
-    await expect(page.getByText(message)).toBeVisible();
+    await expectUncovered(page, message);
     await expect(form).toBeVisible();
   }
 }
@@ -76,6 +91,6 @@ test("a number that is not whole is refused in Swedish", async ({ page, context 
   await form.getByText("Återkommande", { exact: true }).click();
   await form.getByRole("spinbutton", { name: "Antal" }).fill("1.5");
   await form.getByRole("button", { name: "Lägg till" }).click();
-  await expect(page.getByText("Ange ett heltal")).toBeVisible();
+  await expectUncovered(page, "Ange ett heltal");
   expect(await db.select().from(chore)).toHaveLength(0);
 });
