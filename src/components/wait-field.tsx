@@ -1,6 +1,5 @@
 import { Input } from "@/components/ui/input";
 import { COOLDOWN_UNITS, cooldownUnitWord, type CooldownUnit } from "@/lib/cooldown";
-import { MAX_INTERVAL } from "@/lib/recurrence";
 import { fieldClass } from "./field-class";
 
 /** "Kan göras igen efter": how long a bonus chore waits after it was done. */
@@ -25,8 +24,8 @@ export function WaitField({
           name="waitInterval"
           aria-label="Kan göras igen efter"
           inputMode="numeric"
-          min={1}
-          max={MAX_INTERVAL}
+          // No min or max: the browser's refusal is in its own language. The server answers instead.
+          step="any"
           required
           value={interval}
           onChange={(e) => onInterval(e.target.value)}

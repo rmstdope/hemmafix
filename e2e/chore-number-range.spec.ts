@@ -1,0 +1,81 @@
+// A number outside its range in a chore form is answered by the server, in Swedish: the browser's
+// own bubble would be in the browser's language.
+import type { Locator, Page } from "@playwright/test";
+import { eq } from "drizzle-orm";
+import { chore } from "../src/db/schema";
+import { todayIso } from "../src/lib/dates";
+import { db, logIn, seedChore, seedRooms } from "./support/family";
+import { expect, test } from "./support/test";
+
+const OUT_OF_RANGE = [
+  ["0", "Minst 1"],
+  ["366", "Högst 365"],
+] as const;
+
+const FIELDS = [
+  { kind: "Återkommande", field: "Antal" },
+  { kind: "Bonus", field: "Kan göras igen efter" },
+] as const;
+
+async function expectRefused(page: Page, form: Locator, field: string, submit: string) {
+  for (const [value, message] of OUT_OF_RANGE) {
+    await form.getByRole("spinbutton", { name: field }).fill(value);
+    await form.getByRole("button", { name: submit }).click();
+    await expect(page.getByText(message)).toBeVisible();
+    await expect(form).toBeVisible();
+  }
+}
+
+for (const { kind, field } of FIELDS) {
+  test(`adding with ${field} outside 1-365 is refused in Swedish`, async ({ page, context }) => {
+    await logIn(context, "anna", "adult");
+    await seedRooms("Kök");
+    await page.goto("/");
+    await page.getByRole("button", { name: "Ny uppgift" }).click();
+    const form = page.getByRole("form", { name: "Ny uppgift" });
+    await form.getByRole("textbox", { name: "Titel" }).fill("Torka bordet");
+    await form.getByRole("combobox", { name: "Rum" }).selectOption({ label: "Kök" });
+    await form.getByText(kind, { exact: true }).click();
+
+    await expectRefused(page, form, field, "Lägg till");
+    expect(await db.select().from(chore)).toHaveLength(0);
+  });
+}
+
+const EDITED = [
+  { field: "Antal", columns: { recurrenceUnit: "week", recurrenceInterval: 2 } },
+  { field: "Kan göras igen efter", columns: { recurrenceUnit: null, recurrenceInterval: null, cooldownUnit: "hour", cooldownInterval: 3 } },
+] as const;
+
+for (const { field, columns } of EDITED) {
+  test(`saving a change with ${field} outside 1-365 is refused in Swedish`, async ({ page, context }) => {
+    await logIn(context, "anna", "adult");
+    const rooms = await seedRooms("Kök");
+    const seeded = await seedChore({ title: "Torka bordet", roomId: rooms["Kök"]!.id, dueDate: todayIso() });
+    await db.update(chore).set(columns).where(eq(chore.id, seeded.id));
+    const before = await db.select().from(chore);
+
+    await page.goto("/");
+    await page.getByRole("button", { name: "Torka bordet: mer" }).click();
+    await page.getByRole("button", { name: "Ändra" }).click();
+    const form = page.getByRole("form", { name: "Ändra Torka bordet" });
+
+    await expectRefused(page, form, field, "Spara");
+    expect(await db.select().from(chore)).toEqual(before);
+  });
+}
+
+test("a number that is not whole is refused in Swedish", async ({ page, context }) => {
+  await logIn(context, "anna", "adult");
+  await seedRooms("Kök");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ny uppgift" }).click();
+  const form = page.getByRole("form", { name: "Ny uppgift" });
+  await form.getByRole("textbox", { name: "Titel" }).fill("Torka bordet");
+  await form.getByRole("combobox", { name: "Rum" }).selectOption({ label: "Kök" });
+  await form.getByText("Återkommande", { exact: true }).click();
+  await form.getByRole("spinbutton", { name: "Antal" }).fill("1.5");
+  await form.getByRole("button", { name: "Lägg till" }).click();
+  await expect(page.getByText("Ange ett heltal")).toBeVisible();
+  expect(await db.select().from(chore)).toHaveLength(0);
+});
