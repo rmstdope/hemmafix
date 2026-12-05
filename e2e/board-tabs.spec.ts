@@ -174,6 +174,54 @@ test("each empty tab says its own words; with a filter on they all say Inga uppg
   await expect(panel(page).getByText("Inga uppgifter här.")).toBeVisible();
 });
 
+test("a day tab tapped while a filter is on its way keeps both", async ({ page, context }) => {
+  await logIn(context, "anna", "adult");
+  await seedRooms("Kök");
+  await page.goto("/");
+  // The board's next render is held back until the tab has been tapped.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let asked = () => {};
+  const askedFor = new Promise<void>((resolve) => (asked = resolve));
+  await page.route(/[?&]vem=mine/, async (route) => {
+    asked();
+    await held;
+    await route.continue().catch(() => {});
+  });
+
+  await page.getByRole("button", { name: "Filtrera" }).click();
+  await page.getByRole("combobox", { name: "Person" }).selectOption({ label: "Mina" });
+  await askedFor;
+  await tab(page, /^Senare,/).click();
+  release();
+
+  await expect(panel(page).getByText("Inga uppgifter här.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ta bort filtret Mina" })).toBeVisible();
+  await expect(page).toHaveURL(/[?&]vem=mine\b/);
+  await expect(page).toHaveURL(/[?&]flik=senare\b/);
+});
+
+test("Listor opened right after a tab tap stays open", async ({ page, context }) => {
+  await logIn(context, "anna", "adult");
+  await page.goto("/");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/healthz", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await tab(page, /^Senare,/).click();
+  await page.getByRole("navigation", { name: "Delar" }).getByRole("link", { name: "Listor" }).click();
+  await expect(page.getByRole("heading", { name: "Listor" })).toBeVisible();
+  const answered = page.waitForResponse("**/healthz");
+  release();
+  await answered;
+  // Long enough for a navigation back to the board to have shown itself.
+  await page.waitForTimeout(500);
+  await expect(page.getByRole("heading", { name: "Listor" })).toBeVisible();
+  await expect(page).toHaveURL(/\/listor$/);
+});
+
 test("the tab is kept on reload and when going to Listor and back; a fresh opening is on Nu", async ({ page, context }) => {
   await logIn(context, "anna", "adult");
   await seedBoard();

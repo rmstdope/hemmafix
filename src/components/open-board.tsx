@@ -11,7 +11,6 @@ import type { InstanceView, Member, MoveReport } from "@/server/chores";
 import { BoardTabs } from "./board-tabs";
 import { ChoreItem } from "./chore-item";
 import { PostponeContext, type Postpone } from "./postpone";
-import { useKeptScroll } from "./use-kept-scroll";
 import { useWaitClock } from "./use-wait-clock";
 
 /** How long a tab's count stays lit after a chore moved there. */
@@ -29,7 +28,6 @@ export function OpenBoard({
   today,
   now,
   filtered,
-  initialTab,
   underTabs,
   nuTop,
   nuBottom,
@@ -42,7 +40,6 @@ export function OpenBoard({
   now: string;
   /** Whether a room or person filter is on. */
   filtered: boolean;
-  initialTab: TabKey;
   underTabs: ReactNode;
   /** Above and below Nu's list. */
   nuTop: ReactNode;
@@ -74,7 +71,6 @@ export function OpenBoard({
     split.nu.some((t) => t.dueDate !== null && t.dueDate < today),
   );
 
-  useKeptScroll(open);
   useEffect(() => () => clearTimeout(litTimer.current), []);
   useEffect(() => {
     if (!focus) return;
@@ -165,7 +161,6 @@ export function OpenBoard({
     <PostponeContext value={postpone}>
       <BoardTabs
         tabs={tabs}
-        initial={initialTab}
         lit={lit}
         underTabs={underTabs}
         panels={{
