@@ -201,6 +201,8 @@ test("an adult gives a recurring task to someone every time, or just this time",
   // This time Anna does it; the next time it is Bo's again.
   await who.selectOption({ label: "Jag" });
   await expect(task).toContainText("Jag");
+  // "Jag" shows before it is saved, and a tick pressed while the row is still saving is ignored.
+  await expect(task).not.toHaveClass(/opacity-60/);
   await task.getByRole("button", { name: "Markera som klar" }).click();
   await page.getByRole("tab", { name: /^Senare,/ }).click();
   const next = item(page, "Diska");
