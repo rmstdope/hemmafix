@@ -24,7 +24,7 @@ const retry = (page: Page) => page.getByRole("button", { name: "Försök igen" }
 
 test("someone without access is reminded everywhere, invited, and sent to Google", async ({ page, context, google }) => {
   google.events = [timed("Hemlig", 1, "10:00", "11:00")];
-  await logIn(context, "bo", "child");
+  const bo = await logIn(context, "bo", "child");
 
   for (const path of ["/", "/listor", "/jag"]) {
     await page.goto(path);
@@ -57,6 +57,12 @@ test("someone without access is reminded everywhere, invited, and sent to Google
   await expect(heading(page, "Se familjens kalender här")).toBeVisible();
   await expect(dot(page)).toBeVisible();
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+
+  // With access, the child sees the coming days, day by day.
+  await grantCalendar(bo.id);
+  await page.goto("/kalender");
+  await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(/^Imorgon · /);
+  await expect(card(page, "Hemlig")).toContainText("10:00–11:00");
 });
 
 test("an adult sees the coming days", async ({ page, context, google }) => {
