@@ -52,7 +52,7 @@ CHR-7  A save the server refuses says why in Swedish and leaves the form showing
        Proven by: e2e/failed-save.spec.ts, e2e/add-chore-form.spec.ts
 CHR-8  An adult adds a bonus chore that stays in Nu. Doing it gives coins and leaves it
        waiting, and it comes back by itself when its wait ends. It is never late.
-       Proven by: nothing yet
+       Proven by: e2e/bonus.spec.ts
 
 ## Routines (RUT)
 
@@ -73,22 +73,22 @@ LST-2  Items are added, ticked into Klart, unticked, edited in place, removed an
        Proven by: e2e/lists.spec.ts
 LST-3  A family member keeps a list private and shares it with the people they choose.
        Every list says who sees it.
-       Proven by: nothing yet
+       Proven by: e2e/private-lists.spec.ts
 
 ## Calendar (CAL)
 
 CAL-1  Everyone in the home, a child too, sees the Google family calendar's coming days in
        Kalender, day by day. Someone who has not let Hemmafix read the calendar is invited to.
-       Proven by: nothing yet
+       Proven by: e2e/calendar.spec.ts
 CAL-2  A tap on an event opens everything about it, and closing it returns to the list where
        it was.
-       Proven by: nothing yet
+       Proven by: e2e/calendar-event.spec.ts
 CAL-3  The person who created an event changes it or removes it from its sheet, after letting
        Hemmafix change the calendar. Nobody else can, also when calling the server directly.
-       Proven by: nothing yet
+       Proven by: e2e/calendar-change.spec.ts
 CAL-4  A family member, a child too, adds a new event to the family calendar from Kalender,
        and it shows on every open Kalender.
-       Proven by: nothing yet
+       Proven by: e2e/calendar-add.spec.ts
 
 ## History (HIS)
 
@@ -164,7 +164,7 @@ DEV-5  Hemmafix can be installed on a phone as an app.
        Proven by: deploy/smoke-test.sh
 DEV-6  Each part's header shrinks into a slim bar that stays at the top while the page
        scrolls.
-       Proven by: nothing yet
+       Proven by: e2e/part-bar.spec.ts
 
 ## Claude and other apps (MCP)
 

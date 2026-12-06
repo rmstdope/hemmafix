@@ -1,6 +1,6 @@
 // The creator changes or removes an event from its sheet in Kalender, and is first asked for the
 // right to. Google is the stand-in of e2e/support/google.ts.
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext, Page, Request } from "@playwright/test";
 import { addDays, todayIso } from "../src/lib/dates";
 import { standInForConsent } from "./support/consent";
 import { grantCalendar, logIn } from "./support/family";
@@ -33,6 +33,24 @@ const mine = (title = "Simskola", from = "10:00", to = "11:00"): GoogleEvent => 
   ...timed(title, 1, from, to, "Badet"),
   creator: { email: "anna@e2e.test" },
 });
+
+/** The next change or removal the page sends to the server. */
+const sentWrite = (page: Page) =>
+  page.waitForRequest((request) => request.method() === "POST" && request.headers()["next-action"] !== undefined);
+
+/** Sends the same server call again, as whoever is logged in on `from`, and gives the answer. */
+async function callAs(from: Page, sent: Request) {
+  const headers = await sent.allHeaders();
+  const answer = await from.context().request.post(sent.url(), {
+    headers: Object.fromEntries(
+      ["accept", "content-type", "next-action", "next-router-state-tree", "origin"].flatMap((name) =>
+        headers[name] ? [[name, headers[name]]] : [],
+      ),
+    ),
+    data: sent.postData()!,
+  });
+  return answer.text();
+}
 
 /** Sundays or whatever weekday tomorrow is, with a guest. */
 function weekly() {
@@ -183,6 +201,7 @@ test("an event is changed in the sheet, and every open Kalender shows it", { tag
   // Google is slow: nothing can be pressed meanwhile.
   let release = () => {};
   google.hold = new Promise<void>((resolve) => (release = resolve));
+  const sent = sentWrite(page);
   await button(page, "Spara").click();
   await expect(button(page, "Sparar…")).toBeDisabled();
   await expect(button(page, "Avbryt")).toBeDisabled();
@@ -199,6 +218,10 @@ test("an event is changed in the sheet, and every open Kalender shows it", { tag
   await button(page, "Stäng").click();
   await expect(card(page, "Innebandy")).toContainText("10:00–12:00");
   await afterNextLook(theirs, () => expect(card(theirs, "Innebandy")).toBeVisible({ timeout: 1_000 }));
+
+  // Bo did not create it: Anna's very call, sent as him, changes nothing.
+  expect(await callAs(theirs, await sent)).toContain('"result":"failed"');
+  expect(google.writes).toHaveLength(1);
   await other.close();
 });
 
@@ -353,9 +376,10 @@ test("a right to change that was withdrawn is asked for again", async ({ page, c
   expect(google.writes).toEqual([]);
 });
 
-test("removing asks first, and takes the event away everywhere", async ({ page, context, google }) => {
+test("removing asks first, and takes the event away everywhere", async ({ page, context, google, browser }) => {
   const { event, series } = weekly();
-  google.events = [event, mine("Middag", "17:00", "18:00")];
+  const dinner = mine("Middag", "17:00", "18:00");
+  google.events = [event, dinner];
   google.series = [series];
   await openAsAnna({ page, context });
 
@@ -379,6 +403,7 @@ test("removing asks first, and takes the event away everywhere", async ({ page, 
   await expect(one).not.toContainText("Gästerna");
   let release = () => {};
   google.hold = new Promise<void>((resolve) => (release = resolve));
+  const sent = sentWrite(page);
   await one.getByRole("button", { name: "Ta bort" }).click();
   await expect(one.getByRole("button", { name: "Tar bort…" })).toBeDisabled();
   await expect(one.getByRole("button", { name: "Avbryt" })).toBeDisabled();
@@ -389,6 +414,15 @@ test("removing asks first, and takes the event away everywhere", async ({ page, 
   await expect(card(page, "Middag")).toHaveCount(0);
   await expect(card(page, "Simskola")).toBeVisible();
   expect(google.writes).toMatchObject([{ method: "DELETE", sendUpdates: "all" }]);
+
+  // Bo did not create it: with the event there again, Anna's very call, sent as him, removes nothing.
+  google.events = [event, dinner];
+  const other = await browser.newContext();
+  const bo = await logIn(other, "bo", "child");
+  await grantCalendar(bo.id);
+  expect(await callAs(await other.newPage(), await sent)).toContain('"result":"failed"');
+  expect(google.writes).toHaveLength(1);
+  await other.close();
 });
 
 test("at 320px a long event's form fits, with its buttons in view", { tag: RUN_ONCE }, async ({ page, context, google }) => {

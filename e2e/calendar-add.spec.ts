@@ -36,7 +36,7 @@ async function openAsAnna({ page, context }: { page: Page; context: BrowserConte
   return anna;
 }
 
-test("an event is added from the round +, and every open Kalender shows it", { tag: RUN_ONCE }, async ({ page, context, google, browser }) => {
+test("an event is added from the round +, by a child too, and every open Kalender shows it", { tag: RUN_ONCE }, async ({ page, context, google, browser }) => {
   google.events = [timed("Simskola", 1, "10:00", "11:00")];
   await page.clock.install();
   await openAsAnna({ page, context });
@@ -116,6 +116,16 @@ test("an event is added from the round +, and every open Kalender shows it", { t
   await card(page, "Fika med farmor").click();
   await expect(button(page, "Ändra")).toBeVisible();
   await expect(button(page, "Ta bort")).toBeVisible();
+  await button(page, "Stäng").click();
+
+  // A child adds one the same way.
+  await plus(theirs).click();
+  await field(theirs, "Titel").fill("Kalas hos Ali");
+  await button(theirs, "Lägg till").click();
+  await expect(note(theirs, "Kalas hos Ali är tillagd")).toBeVisible();
+  await expect(card(theirs, "Kalas hos Ali")).toBeVisible();
+  await afterNextLook(page, () => expect(card(page, "Kalas hos Ali")).toBeVisible({ timeout: 1_000 }));
+  expect(google.writes).toMatchObject([{}, { method: "POST", body: { summary: "Kalas hos Ali" } }]);
   await other.close();
 });
 
