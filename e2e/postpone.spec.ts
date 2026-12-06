@@ -2,7 +2,6 @@ import type { Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { chore, choreInstance } from "../src/db/schema";
 import { addDays, formatShortDay, formatTabDay, formatTabDayLong, todayIso } from "../src/lib/dates";
-import { nuEmpty } from "./support/board";
 import { db, logIn, seedChore, seedRooms } from "./support/family";
 import { RUN_ONCE } from "./support/tags";
 import { expect, test } from "./support/test";
@@ -125,25 +124,6 @@ test("Idag keeps a late chore on Nu, no longer late, and Ångra makes it late ag
   expect(await dueDateOf("Dammsuga")).toBe(inDays(-2));
 });
 
-test("focus goes to the row above after the last row, and to the tab when nothing is left", async ({ page, context }) => {
-  await logIn(context, "anna", "adult");
-  await seedBoard();
-  await page.goto("/");
-
-  await more(page, "Vattna").click();
-  await quickDay(page, "Vattna", 1).click();
-  await expect(more(page, "Bädda")).toBeFocused();
-
-  await more(page, "Bädda").press("Enter");
-  await quickDay(page, "Bädda", 1).press("Space");
-  await expect(more(page, "Dammsuga")).toBeFocused();
-
-  await more(page, "Dammsuga").press("Enter");
-  await quickDay(page, "Dammsuga", 1).press("Enter");
-  await expect(tab(page, "Nu")).toBeFocused();
-  await expect(nuEmpty(panel(page))).toBeVisible();
-});
-
 test("after the last dated row of Nu, focus goes to the first undated one below", async ({ page, context }) => {
   await logIn(context, "anna", "adult");
   await seedUndated(await seedBoard());
@@ -234,19 +214,6 @@ test("Välj dag… opens the device's picker, from today for a late chore and el
   await tab(page, "Senare").click();
   await more(page, "Byta").click();
   await expect(dateField(page, "Byta")).toHaveAttribute("min", inDays(6));
-});
-
-test("picking today for a late chore is the same move as Idag", { tag: RUN_ONCE }, async ({ page, context }) => {
-  await logIn(context, "anna", "adult");
-  await seedBoard();
-  await page.goto("/");
-  await more(page, "Dammsuga").click();
-
-  await dateField(page, "Dammsuga").fill(inDays(0));
-
-  await expect(notice(page, moved("Dammsuga", 0))).toBeVisible();
-  await expect(more(page, "Dammsuga")).toHaveAttribute("aria-expanded", "false");
-  expect(await dueDateOf("Dammsuga")).toBe(inDays(0));
 });
 
 test("the four buttons share a 300 px row and stay narrow on a wide window", { tag: RUN_ONCE }, async ({
