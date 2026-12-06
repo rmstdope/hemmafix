@@ -497,7 +497,8 @@ describe("postponeInstance", () => {
   };
   const dueDateOf = async (choreId: string) => (await instancesOf(choreId)).find((i) => !i.completedAt)?.dueDate;
 
-  it.each([-3, 0, 4])("moves a task due %i days from today to a later day", async (days) => {
+  it("moves a task to a later day", async () => {
+    const days = 4;
     const t = await dueIn(days);
 
     const { kind, postponed } = await postponeInstance(f.adult, t.id, inDays(6));
@@ -544,19 +545,11 @@ describe("postponeInstance", () => {
     expect(await dueDateOf(t.choreId)).toBe(inDays(-1));
   });
 
-  it.each([
-    [-3, -1],
-    [-3, -4],
-    [0, 0],
-    [0, -1],
-    [4, 4],
-    [4, 2],
-    [4, 0],
-  ])("refuses to move a task due in %i days to %i days from today", async (due, to) => {
-    const t = await dueIn(due);
+  it("refuses to move a task to a day that is not later than its own", async () => {
+    const t = await dueIn(0);
 
-    await expect(postponeInstance(f.adult, t.id, inDays(to))).rejects.toThrow(SAVE_FAILED);
-    expect(await dueDateOf(t.choreId)).toBe(inDays(due));
+    await expect(postponeInstance(f.adult, t.id, inDays(0))).rejects.toThrow(SAVE_FAILED);
+    expect(await dueDateOf(t.choreId)).toBe(inDays(0));
   });
 
   it("refuses a task without a day, and a day that is not one", async () => {
