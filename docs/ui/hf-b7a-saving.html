@@ -1,0 +1,141 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How do the buttons look while it saves? · Keep your place in every list window while it saves</title>
+<style>
+  body{margin:0;padding:1px 8px;background:#f4f4f5}
+  .ux-page{max-width:980px;margin:14px auto 30px;background:#fff;border:1px solid #e4e4e7;border-radius:10px}
+  .ux-head,.ux-tabs,.ux-intro{font-family:system-ui,-apple-system,sans-serif;line-height:normal;text-align:left;color:#18181b}
+  .ux-head{padding:14px 16px 0}
+  .ux-work{font-size:12px;color:#71717a;text-transform:uppercase;letter-spacing:.04em}
+  .ux-heading{margin:2px 0 10px;font-size:19px}
+  .ux-tabrow{position:relative}
+  .ux-tabrow::before,.ux-tabrow::after{content:"";position:absolute;top:0;bottom:1px;width:44px;pointer-events:none;opacity:0}
+  .ux-tabrow::before{left:0;background:linear-gradient(to left,rgba(255,255,255,0),#fff)}
+  .ux-tabrow::after{right:0;background:linear-gradient(to right,rgba(255,255,255,0),#fff)}
+  .ux-tabrow.ux-more-left::before,.ux-tabrow.ux-more-right::after{opacity:1}
+  .ux-tabs{display:flex;gap:4px;border-bottom:1px solid #e4e4e7;padding:0 16px;overflow-x:auto}
+  .ux-tab{flex:none;border:0;border-radius:0;background:none;margin:0;font:inherit;font-size:14px;padding:8px 12px;color:#52525b;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+  .ux-tab[aria-selected="true"]{color:#18181b;border-bottom-color:#7c3aed;font-weight:600}
+  .ux-tag{display:inline-block;font-size:11px;border-radius:999px;padding:1px 7px;margin-left:6px;font-weight:600}
+  .ux-rec{background:#ede9fe;color:#5b21b6}
+  .ux-agreed{background:#dcfce7;color:#166534}
+  .ux-panel[hidden]{display:none!important}
+  .ux-intro{padding:12px 16px 4px}
+  .ux-name{margin:0;font-size:16px}
+  .ux-cost{margin:3px 0 0;font-size:13px;color:#52525b}
+  .ux-why{margin:3px 0 0;font-size:13px;color:#5b21b6}
+  .ux-draw{padding:12px 16px 16px}
+</style></head><body>
+
+<style>
+.w{display:flex;flex-wrap:wrap;gap:16px;font-family:system-ui,sans-serif}
+.win{width:300px;background:#fff;border:1px solid #ddd;border-radius:16px;padding:16px;box-shadow:0 4px 16px #0002;position:relative}
+.win h4{margin:0 0 10px;font-size:17px}
+.cap{font-size:12px;color:#666;margin:0 0 6px}
+.in{height:40px;border:1px solid #ccc;border-radius:8px;padding:0 10px;display:flex;align-items:center;font-size:14px}
+.sw{margin-top:10px;font-size:13px;color:#444;border:1px solid #eee;border-radius:8px;padding:8px}
+.ft{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.b{height:40px;border-radius:12px;padding:0 14px;font-weight:600;font-size:14px;display:flex;align-items:center;border:1px solid #ccc;background:#fff}
+.p{background:#1f6f5c;color:#fff;border-color:#1f6f5c}
+.d{background:#c62828;color:#fff;border-color:#c62828}
+.fade{opacity:.5}
+.ring{outline:3px solid #4a90e2;outline-offset:2px}
+.x{position:absolute;top:12px;right:14px;color:#888}
+.note{font-size:12px;color:#b00;margin-top:8px}
+.toast{width:300px;background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px 12px;font-size:13px;box-shadow:0 2px 8px #0002;margin-bottom:10px}
+.page{width:300px;background:#f5f5f2;border:1px solid #ddd;border-radius:16px;padding:12px;font-size:14px}
+.row{display:flex;justify-content:space-between;align-items:center;background:#fff;border-radius:10px;padding:8px 10px;margin-top:8px}
+.dim{position:relative}
+</style>
+<div class="ux-page">
+<header class="ux-head">
+<div class="ux-work">Keep your place in every list window while it saves</div>
+<h1 class="ux-heading">How do the buttons look while it saves?</h1>
+</header>
+<div class="ux-tabrow"><div class="ux-tabs" role="tablist">
+<button type="button" class="ux-tab" role="tab" data-ux-tab="A" id="ux-tab-A" aria-controls="ux-panel-A" aria-selected="true" tabindex="0">A — Like Byt namn today<span class="ux-tag ux-rec">Recommended</span><span class="ux-tag ux-agreed">Agreed</span></button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="B" id="ux-tab-B" aria-controls="ux-panel-B" aria-selected="false" tabindex="-1">B — Faded, and the button says Sparar…</button>
+</div></div>
+<section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+<div class="ux-intro">
+<h2 class="ux-name">A — Like Byt namn today<span class="ux-tag ux-rec">Recommended</span><span class="ux-tag ux-agreed">Agreed</span></h2>
+<p class="ux-cost">Nothing new to read; the only sign of saving is the faded buttons.</p>
+<p class="ux-why">Recommended: It is exactly what Byt namn already does, so all four windows match and no new words ship.</p>
+</div>
+<div class="ux-draw">
+<div class="w">
+<div><p class="cap">Ny lista, while Skapa runs</p><div class="win"><span class="x">✕</span><h4>Ny lista</h4><div class="in">Inköp</div><div class="sw">Vem ser listan? Hela familjen</div><div class="ft"><span class="b p fade ring">Skapa</span></div></div></div>
+<div><p class="cap">Byt namn, while Spara runs (as today)</p><div class="win"><span class="x">✕</span><h4>Byt namn</h4><div class="in">Matinköp</div><div class="ft"><span class="b fade">Avbryt</span><span class="b p fade ring">Spara</span></div></div></div>
+<div><p class="cap">Vem ser listan?, while Spara runs</p><div class="win"><span class="x">✕</span><h4>Vem ser listan?</h4><div class="sw">Hela familjen ●</div><div class="ft"><span class="b p fade ring">Spara</span></div></div></div>
+<div><p class="cap">Ta bort, while Ta bort runs</p><div class="win"><span class="x">✕</span><h4>Ta bort Inköp?</h4><div style="font-size:13px;color:#666">Listan och allt på den tas bort för hela familjen.</div><div class="ft"><span class="b fade">Avbryt</span><span class="b d fade ring">Ta bort</span></div></div></div>
+</div>
+<p class="note">Buttons fade to half while it saves and stay where they are. The blue ring (your place) stays on the button you pressed. Pressing again, or Avbryt, does nothing until the save is done.</p>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">B — Faded, and the button says Sparar…</h2>
+<p class="ux-cost">A new word in four windows, and Byt namn changes too so they match.</p>
+</div>
+<div class="ux-draw">
+<div class="w">
+<div><p class="cap">Ny lista, while Skapa runs</p><div class="win"><span class="x">✕</span><h4>Ny lista</h4><div class="in">Inköp</div><div class="sw">Vem ser listan? Hela familjen</div><div class="ft"><span class="b p fade ring">Sparar…</span></div></div></div>
+<div><p class="cap">Byt namn, while Spara runs (as today)</p><div class="win"><span class="x">✕</span><h4>Byt namn</h4><div class="in">Matinköp</div><div class="ft"><span class="b fade">Avbryt</span><span class="b p fade ring">Sparar…</span></div></div></div>
+<div><p class="cap">Vem ser listan?, while Spara runs</p><div class="win"><span class="x">✕</span><h4>Vem ser listan?</h4><div class="sw">Hela familjen ●</div><div class="ft"><span class="b p fade ring">Sparar…</span></div></div></div>
+<div><p class="cap">Ta bort, while Ta bort runs</p><div class="win"><span class="x">✕</span><h4>Ta bort Inköp?</h4><div style="font-size:13px;color:#666">Listan och allt på den tas bort för hela familjen.</div><div class="ft"><span class="b fade">Avbryt</span><span class="b d fade ring">Tar bort…</span></div></div></div>
+</div>
+<p class="note">As A, but the pressed button reads Sparar… (Tar bort… in Ta bort) until the save is done.</p>
+</div>
+</section>
+</div>
+<script>
+// Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+(function(){
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'));
+  if (!tabs.length) return;
+  var row = tabs[0].parentNode, wrap = row.parentNode;
+  function selected(){ return tabs.findIndex(function(t){ return t.getAttribute('aria-selected') === 'true'; }); }
+  // A faded edge on whichever side has tabs out of view.
+  function fade(){
+    wrap.classList.toggle('ux-more-left', row.scrollLeft > 1);
+    wrap.classList.toggle('ux-more-right', row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+  }
+  // Scrolls the row alone: scrollIntoView would move the page too.
+  function reveal(tab){
+    var t = tab.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16;
+    else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16;
+    fade();
+  }
+  function select(i){
+    tabs.forEach(function(t, n){
+      t.setAttribute('aria-selected', n === i ? 'true' : 'false');
+      t.tabIndex = n === i ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i;
+    });
+    reveal(tabs[i]);
+  }
+  tabs.forEach(function(t, i){ t.addEventListener('click', function(){ select(i); }); });
+  document.addEventListener('keydown', function(e){
+    var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+    if (e.target.closest && e.target.closest('.ux-draw')) return;
+    e.preventDefault();
+    var focused = tabs.indexOf(document.activeElement) >= 0;
+    var i = (selected() + step + tabs.length) % tabs.length;
+    select(i);
+    if (focused) tabs[i].focus({preventScroll: true});
+  });
+  row.addEventListener('scroll', fade);
+  window.addEventListener('resize', fade);
+  window.addEventListener('load', function(){ reveal(tabs[selected()]); });
+  reveal(tabs[selected()]);
+})();
+</script></body></html>
