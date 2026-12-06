@@ -6,12 +6,9 @@ import { BADGE_KEYS } from "@/lib/badges";
 import { todayIso } from "@/lib/dates";
 import { completeInstance, getCoinTotal, TASKS_CHANNEL } from "./chores";
 import { listenForHomes } from "../../test/integration/notifications";
+import { handleMcpRequest } from "./mcp";
 
 process.env.ALLOWED_EMAILS = "anna@example.com, bo@example.com, eve@example.com";
-process.env.BETTER_AUTH_SECRET = "integration-secret-not-for-production-0123456789";
-process.env.BETTER_AUTH_URL = "http://localhost:3000";
-
-const { handleMcpRequest } = await import("./mcp");
 
 const rpc = async (userId: string, method: string, params: unknown = {}) => {
   const res = await handleMcpRequest(
@@ -83,7 +80,6 @@ describe("the open-tasks tool", () => {
     expect(res.result.content[0].text).toBe("- Diska – Kök, Anna, inget datum");
   });
 });
-
 
 // ---------------------------------------------------------------------------
 // Changing tasks

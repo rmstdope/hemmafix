@@ -20,7 +20,7 @@ import {
 import { addDays, todayIso } from "@/lib/dates";
 import { eventDetails } from "@/lib/event-details";
 import { assertCan, type Role } from "@/lib/permissions";
-import { auth } from "./auth";
+import { getAuth } from "./auth";
 import {
   AccessExpired,
   AccessWithdrawn,
@@ -70,7 +70,7 @@ async function accessTokenFor(grant: Grant): Promise<string> {
   let refreshToken: string;
   try {
     // The context's own type names this app's options, which Better Auth's helper does not take.
-    const context = (await auth.$context) as unknown as Parameters<typeof decryptOAuthToken>[1];
+    const context = (await getAuth().$context) as unknown as Parameters<typeof decryptOAuthToken>[1];
     refreshToken = await decryptOAuthToken(grant.refreshToken, context);
   } catch {
     // Written under another secret: unusable, and giving access again repairs it.

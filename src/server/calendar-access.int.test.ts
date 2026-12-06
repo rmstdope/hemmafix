@@ -14,7 +14,8 @@ process.env.BETTER_AUTH_URL = "http://localhost:3000";
 process.env.GOOGLE_CLIENT_ID = "client";
 process.env.GOOGLE_CLIENT_SECRET = "secret";
 
-const { auth } = await import("./auth");
+const { getAuth } = await import("./auth");
+const auth = getAuth();
 const { calendarNeedsAccess } = await import("./calendar");
 
 const BASE = "http://localhost:3000/api/auth";

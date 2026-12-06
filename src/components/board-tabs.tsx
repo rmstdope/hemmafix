@@ -1,42 +1,31 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import { TAB_KEYS, type BoardTab, type TabKey } from "@/lib/board-tabs";
 import { cn } from "@/lib/utils";
+import { useBoardQuery } from "./board-query";
 import { UnderBar } from "./part-bar";
 
 /**
  * The five tabs of the board and their lists. The server renders every list; this only shows one.
- * The tab starts from the URL (`flik`) and is kept there with `history.replaceState`, so a reload
- * or a trip to Listor and back returns to it, while a live refresh never changes it.
+ * The tab is the board query's (`flik` in the URL), so a reload or a trip to Listor and back
+ * returns to it, while a live refresh never changes it.
  */
 export function BoardTabs({
   tabs,
-  initial,
   panels,
   underTabs,
   lit,
 }: {
   tabs: BoardTab[];
-  initial: TabKey;
   panels: Record<TabKey, ReactNode>;
   /** Shown between the tab row and the lists (the filter chips). */
   underTabs?: ReactNode;
   /** A tab whose count is briefly highlighted, as a chore has just moved there. */
   lit?: TabKey | null;
 }) {
-  const [current, setCurrent] = useState(initial);
+  const { tab: current, chooseTab: choose } = useBoardQuery();
   const refs = useRef<Partial<Record<TabKey, HTMLButtonElement | null>>>({});
-
-  const choose = (key: TabKey) => {
-    setCurrent(key);
-    const url = new URL(window.location.href);
-    if (key === "nu") url.searchParams.delete("flik");
-    else url.searchParams.set("flik", key);
-    // Not `history.state`: Next.js lets an entry carrying its own state through without updating
-    // its router, which then writes its stale URL back on the next server action's refresh.
-    window.history.replaceState(null, "", url);
-  };
 
   const onKeyDown = (e: KeyboardEvent) => {
     const at = TAB_KEYS.indexOf(current);

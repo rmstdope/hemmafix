@@ -1,0 +1,178 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where does a message appear while a sheet or window is open? · A message raised under an open sheet shows above it</title>
+<style>
+  body{margin:0;padding:1px 8px;background:#f4f4f5}
+  .ux-page{max-width:980px;margin:14px auto 30px;background:#fff;border:1px solid #e4e4e7;border-radius:10px}
+  .ux-head,.ux-tabs,.ux-intro{font-family:system-ui,-apple-system,sans-serif;line-height:normal;text-align:left;color:#18181b}
+  .ux-head{padding:14px 16px 0}
+  .ux-work{font-size:12px;color:#71717a;text-transform:uppercase;letter-spacing:.04em}
+  .ux-heading{margin:2px 0 10px;font-size:19px}
+  .ux-tabrow{position:relative}
+  .ux-tabrow::before,.ux-tabrow::after{content:"";position:absolute;top:0;bottom:1px;width:44px;pointer-events:none;opacity:0}
+  .ux-tabrow::before{left:0;background:linear-gradient(to left,rgba(255,255,255,0),#fff)}
+  .ux-tabrow::after{right:0;background:linear-gradient(to right,rgba(255,255,255,0),#fff)}
+  .ux-tabrow.ux-more-left::before,.ux-tabrow.ux-more-right::after{opacity:1}
+  .ux-tabs{display:flex;gap:4px;border-bottom:1px solid #e4e4e7;padding:0 16px;overflow-x:auto}
+  .ux-tab{flex:none;border:0;border-radius:0;background:none;margin:0;font:inherit;font-size:14px;padding:8px 12px;color:#52525b;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+  .ux-tab[aria-selected="true"]{color:#18181b;border-bottom-color:#7c3aed;font-weight:600}
+  .ux-tag{display:inline-block;font-size:11px;border-radius:999px;padding:1px 7px;margin-left:6px;font-weight:600}
+  .ux-rec{background:#ede9fe;color:#5b21b6}
+  .ux-agreed{background:#dcfce7;color:#166534}
+  .ux-panel[hidden]{display:none!important}
+  .ux-intro{padding:12px 16px 4px}
+  .ux-name{margin:0;font-size:16px}
+  .ux-cost{margin:3px 0 0;font-size:13px;color:#52525b}
+  .ux-why{margin:3px 0 0;font-size:13px;color:#5b21b6}
+  .ux-draw{padding:12px 16px 16px}
+</style></head><body>
+
+<style>
+.pw{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start;font-family:system-ui,sans-serif}
+.cap{font-size:12px;color:#666;margin:0 0 6px}
+.phone{position:relative;width:260px;height:520px;border:2px solid #222;border-radius:28px;overflow:hidden;background:#f6f4ef}
+.desk{position:relative;width:min(440px,calc(100vw - 60px));height:300px;border:2px solid #222;border-radius:8px;overflow:hidden;background:#f6f4ef}
+.pg{padding:14px;font-size:13px;color:#444}
+.pg .row{background:#fff;border-radius:8px;padding:9px 10px;margin:6px 0}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.42)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;padding:14px;font-size:13px}
+.dlg{position:absolute;left:20%;right:20%;top:60px;background:#fff;border-radius:12px;padding:14px;font-size:13px}
+.sheet h4,.dlg h4{margin:0 0 10px;font-size:15px;display:flex;justify-content:space-between}
+.fld{border:1px solid #bbb;border-radius:8px;padding:8px;margin:4px 0 10px;color:#222}
+.lbl{font-size:11px;color:#666}
+.chips{display:flex;gap:6px;margin-bottom:12px}.chips span{border:1px solid #bbb;border-radius:99px;padding:3px 9px;font-size:11px}
+.btn{background:#2d6a4f;color:#fff;border-radius:8px;padding:9px;text-align:center;font-weight:600}
+.toast{position:absolute;left:12px;right:12px;background:#fff;border:1px solid #ddd;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.25);padding:10px 12px;font-size:12.5px;display:flex;gap:8px;align-items:center;color:#222}
+.toast b{color:#c0392b;font-size:14px}
+.desk .toast{left:18%;right:18%}
+.inl{background:#fdecea;border:1px solid #f5c2bd;color:#8a1f12;border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:10px;display:flex;gap:6px}
+.plus{position:absolute;right:14px;bottom:66px;width:44px;height:44px;border-radius:50%;background:#2d6a4f;color:#fff;font-size:26px;line-height:42px;text-align:center}
+.bar{position:absolute;left:0;right:0;bottom:0;height:52px;background:#fff;border-top:1px solid #ddd}
+</style>
+<div class="ux-page">
+<header class="ux-head">
+<div class="ux-work">A message raised under an open sheet shows above it</div>
+<h1 class="ux-heading">Where does a message appear while a sheet or window is open?</h1>
+</header>
+<div class="ux-tabrow"><div class="ux-tabs" role="tablist">
+<button type="button" class="ux-tab" role="tab" data-ux-tab="A" id="ux-tab-A" aria-controls="ux-panel-A" aria-selected="true" tabindex="0">A — At the top of the screen<span class="ux-tag ux-rec">Recommended</span><span class="ux-tag ux-agreed">Agreed</span></button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="B" id="ux-tab-B" aria-controls="ux-panel-B" aria-selected="false" tabindex="-1">B — At the bottom, as on the page</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="C" id="ux-tab-C" aria-controls="ux-panel-C" aria-selected="false" tabindex="-1">C — Inside the sheet, under its title</button>
+</div></div>
+<section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+<div class="ux-intro">
+<h2 class="ux-name">A — At the top of the screen<span class="ux-tag ux-rec">Recommended</span><span class="ux-tag ux-agreed">Agreed</span></h2>
+<p class="ux-cost">Nothing new: it is where Ny uppgift and the calendar sheets already show theirs.</p>
+<p class="ux-why">Recommended: Already how three sheets behave, so every sheet ends up alike; it covers nothing the person needs to press.</p>
+</div>
+<div class="ux-draw">
+<div class="pw">
+<div><p class="cap">Phone — Ny lista, saving failed</p>
+<div class="phone"><div class="pg"><b>Listor</b><div class="row">Handla</div><div class="row">Packlista</div></div>
+<div class="dim"></div>
+<div class="toast" style="top:14px"><b>⊗</b>Det gick inte att spara. Försök igen.</div>
+<div class="sheet"><h4>Ny lista <span>✕</span></h4><div class="lbl">Namn</div><div class="fld">Julklappar</div><div class="lbl">Vem ser listan</div><div class="chips"><span>Alla</span><span>Bara jag</span></div><div class="btn">Skapa</div></div>
+</div></div>
+<div><p class="cap">Computer — Byt namn on a list</p>
+<div class="desk"><div class="pg"><b>Handla</b><div class="row">Mjölk</div><div class="row">Bröd</div></div>
+<div class="dim"></div>
+<div class="toast" style="top:12px"><b>⊗</b>Det gick inte att spara. Försök igen.</div>
+<div class="dlg"><h4>Byt namn <span>✕</span></h4><div class="fld">Handla mat</div><div class="btn">Spara</div></div>
+</div></div>
+</div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">B — At the bottom, as on the page</h2>
+<p class="ux-cost">On a phone it covers the sheet&#39;s own button (Skapa, Spara) until it fades.</p>
+</div>
+<div class="ux-draw">
+<div class="pw">
+<div><p class="cap">Phone — Ny lista, saving failed</p>
+<div class="phone"><div class="pg"><b>Listor</b><div class="row">Handla</div><div class="row">Packlista</div></div>
+<div class="dim"></div>
+<div class="sheet"><h4>Ny lista <span>✕</span></h4><div class="lbl">Namn</div><div class="fld">Julklappar</div><div class="lbl">Vem ser listan</div><div class="chips"><span>Alla</span><span>Bara jag</span></div><div class="btn">Skapa</div></div>
+<div class="toast" style="bottom:20px"><b>⊗</b>Det gick inte att spara. Försök igen.</div>
+</div></div>
+<div><p class="cap">Computer — Byt namn on a list</p>
+<div class="desk"><div class="pg"><b>Handla</b><div class="row">Mjölk</div><div class="row">Bröd</div></div>
+<div class="dim"></div>
+<div class="dlg"><h4>Byt namn <span>✕</span></h4><div class="fld">Handla mat</div><div class="btn">Spara</div></div>
+<div class="toast" style="bottom:16px"><b>⊗</b>Det gick inte att spara. Försök igen.</div>
+</div></div>
+</div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-C" aria-labelledby="ux-tab-C" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">C — Inside the sheet, under its title</h2>
+<p class="ux-cost">A different look from every other message in the app, and the sheet&#39;s content jumps down while it shows.</p>
+</div>
+<div class="ux-draw">
+<div class="pw">
+<div><p class="cap">Phone — Ny lista, saving failed</p>
+<div class="phone"><div class="pg"><b>Listor</b><div class="row">Handla</div><div class="row">Packlista</div></div>
+<div class="dim"></div>
+<div class="sheet"><h4>Ny lista <span>✕</span></h4><div class="inl">⊗ Det gick inte att spara. Försök igen.</div><div class="lbl">Namn</div><div class="fld">Julklappar</div><div class="lbl">Vem ser listan</div><div class="chips"><span>Alla</span><span>Bara jag</span></div><div class="btn">Skapa</div></div>
+</div></div>
+<div><p class="cap">Computer — Byt namn on a list</p>
+<div class="desk"><div class="pg"><b>Handla</b><div class="row">Mjölk</div><div class="row">Bröd</div></div>
+<div class="dim"></div>
+<div class="dlg"><h4>Byt namn <span>✕</span></h4><div class="inl">⊗ Det gick inte att spara. Försök igen.</div><div class="fld">Handla mat</div><div class="btn">Spara</div></div>
+</div></div>
+</div>
+</div>
+</section>
+</div>
+<script>
+// Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+(function(){
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'));
+  if (!tabs.length) return;
+  var row = tabs[0].parentNode, wrap = row.parentNode;
+  function selected(){ return tabs.findIndex(function(t){ return t.getAttribute('aria-selected') === 'true'; }); }
+  // A faded edge on whichever side has tabs out of view.
+  function fade(){
+    wrap.classList.toggle('ux-more-left', row.scrollLeft > 1);
+    wrap.classList.toggle('ux-more-right', row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+  }
+  // Scrolls the row alone: scrollIntoView would move the page too.
+  function reveal(tab){
+    var t = tab.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16;
+    else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16;
+    fade();
+  }
+  function select(i){
+    tabs.forEach(function(t, n){
+      t.setAttribute('aria-selected', n === i ? 'true' : 'false');
+      t.tabIndex = n === i ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i;
+    });
+    reveal(tabs[i]);
+  }
+  tabs.forEach(function(t, i){ t.addEventListener('click', function(){ select(i); }); });
+  document.addEventListener('keydown', function(e){
+    var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+    if (e.target.closest && e.target.closest('.ux-draw')) return;
+    e.preventDefault();
+    var focused = tabs.indexOf(document.activeElement) >= 0;
+    var i = (selected() + step + tabs.length) % tabs.length;
+    select(i);
+    if (focused) tabs[i].focus({preventScroll: true});
+  });
+  row.addEventListener('scroll', fade);
+  window.addEventListener('resize', fade);
+  window.addEventListener('load', function(){ reveal(tabs[selected()]); });
+  reveal(tabs[selected()]);
+})();
+</script></body></html>
