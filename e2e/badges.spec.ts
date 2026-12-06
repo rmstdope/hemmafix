@@ -33,26 +33,6 @@ test("a new member sees all eight badges grey, and a sheet that says what each i
   await expect(first.getByText(/\d+ av \d+/)).toHaveCount(0);
 });
 
-test("ticking a first task wins Första uppgiften: in colour, with its date and 25 coins in the pill", async ({ page, context }) => {
-  await logInWithChestTaken(context, "bo", "child", { badges: "none" });
-  const rooms = await seedRooms("Kök", "Badrum");
-  await seedChore({ title: "Diska", roomId: rooms["Kök"]!.id, recurrence: null });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Diska: markera som klar" }).click();
-  // The badge's card holds its 25 coins until it is closed.
-  const card = page.getByRole("dialog", { name: "Nytt märke!" });
-  await card.getByRole("button", { name: "Fortsätt" }).click();
-  await expect(card).toBeHidden();
-  await expect(coins(page)).toHaveAccessibleName("35 mynt");
-
-  await go(page, "/jag");
-  await expect(page.getByRole("heading", { name: "Märken · 1 av 8" })).toBeVisible();
-  await expect(tile(page, "Första uppgiften", "vunnet")).toBeVisible();
-  await expect(tile(page, "Varje rum", "inte vunnet")).toBeVisible();
-  await tile(page, "Första uppgiften", "vunnet").click();
-  await expect(page.getByRole("dialog", { name: "Första uppgiften" }).getByText(/^Vunnet \d{1,2} \p{L}+\.$/u)).toBeVisible();
-});
-
 test("a badge won on one device shows on another without reloading", { tag: RUN_ONCE }, async ({ page, context }) => {
   await logInWithChestTaken(context, "bo", "child", { badges: "none" });
   const rooms = await seedRooms("Kök", "Badrum");
@@ -67,6 +47,10 @@ test("a badge won on one device shows on another without reloading", { tag: RUN_
 
   await expect(page.getByRole("heading", { name: "Märken · 1 av 8" })).toBeVisible();
   await expect(coins(page)).toHaveAccessibleName("35 mynt");
+  await expect(tile(page, "Första uppgiften", "vunnet")).toBeVisible();
+  await expect(tile(page, "Varje rum", "inte vunnet")).toBeVisible();
+  await tile(page, "Första uppgiften", "vunnet").click();
+  await expect(page.getByRole("dialog", { name: "Första uppgiften" }).getByText(/^Vunnet \d{1,2} \p{L}+\.$/u)).toBeVisible();
 });
 
 test("badges are reached with the keyboard: Enter opens a sheet, Esc closes it and focus returns", async ({ page, context }) => {

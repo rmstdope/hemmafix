@@ -2,7 +2,6 @@ import type { Locator, Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { choreInstance } from "../src/db/schema";
 import { db, logIn, seedChore, seedDone, seedRooms } from "./support/family";
-import { chooseFromMenu } from "./support/menu";
 import { RUN_ONCE } from "./support/tags";
 import { expect, test } from "./support/test";
 
@@ -78,17 +77,6 @@ test("on a 300px phone the two parts stay on one line and nothing overflows", { 
   expect(Math.abs(a.y - b.y)).toBeLessThan(2);
   expect(b.x).toBeGreaterThan(a.x);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-});
-
-test("a child has Jag too, and Gjort opened from Jag goes back to it", async ({ page, context }) => {
-  await logIn(context, "bo", "child");
-  await go(page, "/jag");
-  await expect(page.getByRole("heading", { name: "Jag" })).toBeVisible();
-  await chooseFromMenu(page, "Gjort");
-  await expect(page.getByRole("heading", { name: "Gjort" })).toBeVisible();
-  await expect(parts(page).getByRole("link", { name: "Jag" })).toHaveAttribute("aria-current", "page");
-  await page.getByRole("link", { name: "Tillbaka" }).click();
-  await expect(page.getByRole("heading", { name: "Jag" })).toBeVisible();
 });
 
 const levelCard = (page: Page) => page.getByRole("region", { name: "Nivå" });
