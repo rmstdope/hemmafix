@@ -330,7 +330,10 @@ for (const rich of [false, true]) {
       await page.setViewportSize({ width, height: 700 });
       const h = await pageHeader(page, "Listor", VERIFY_NAME);
       const at = `at ${width} px`;
-      if (rich && (width === 300 || width === 320)) expect(h.top, at).toBeGreaterThan(h.header.y);
+      if (rich && (width === 300 || width === 320)) {
+        expect(h.top, at).toBeGreaterThan(h.header.y);
+        expect(h.lines, at).toBe(1);
+      }
       expect(h.broken, at).toEqual([]);
       expect(h.overlapping, at).toEqual([]);
       expect(h.clipped, at).toBe(false);
