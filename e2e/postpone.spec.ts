@@ -187,7 +187,8 @@ test("Välj dag… opens the device's picker, from today for a late chore and el
   await page.goto("/");
 
   await more(page, "Dammsuga").click();
-  await expect(dateField(page, "Dammsuga")).toHaveAttribute("min", inDays(0));
+  // The app refuses an earlier day in Swedish itself; a `min` would have the browser do it in its own language.
+  await expect(dateField(page, "Dammsuga")).not.toHaveAttribute("min");
   // The field lies over the button, so a tap lands on it and a phone opens its picker by itself.
   await dateField(page, "Dammsuga").click();
   await expect(page.locator("body")).toHaveAttribute("data-pickers", "1");
@@ -204,7 +205,9 @@ test("Välj dag… opens the device's picker, from today for a late chore and el
   // A picker that lets a day through anyway moves nothing.
   await dateField(page, "Dammsuga").fill(inDays(-1));
   await expect(item(page, "Dammsuga").getByText("Skjut upp")).toBeVisible();
+  await expect(notice(page, "Välj en dag från och med idag.")).toBeVisible();
   await expect(notice(page, "flyttad")).toHaveCount(0);
+  expect(await dueDateOf("Dammsuga")).toBe(inDays(-2));
 
   await dateField(page, "Dammsuga").fill(inDays(10));
   await expect(notice(page, moved("Dammsuga", 10))).toBeVisible();
@@ -213,7 +216,10 @@ test("Välj dag… opens the device's picker, from today for a late chore and el
 
   await tab(page, "Senare").click();
   await more(page, "Byta").click();
-  await expect(dateField(page, "Byta")).toHaveAttribute("min", inDays(6));
+  await expect(dateField(page, "Byta")).not.toHaveAttribute("min");
+  await dateField(page, "Byta").fill(inDays(5));
+  await expect(notice(page, `Välj en dag från och med ${formatShortDay(inDays(6))}.`)).toBeVisible();
+  expect(await dueDateOf("Byta")).toBe(inDays(5));
 });
 
 test("the four buttons share a 300 px row and stay narrow on a wide window", { tag: RUN_ONCE }, async ({

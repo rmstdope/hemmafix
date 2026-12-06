@@ -1,7 +1,9 @@
 "use client";
 
 import { createContext, useCallback, useContext, useRef } from "react";
+import { toast } from "sonner";
 import { firstPostponeDay, quickDays } from "@/lib/postpone";
+import { formatShortDay } from "@/lib/dates";
 
 /** A move of an open chore to a later day, asked for by its row and carried out by the board. */
 export type Postpone = (task: { id: string; title: string }, day: string) => void;
@@ -42,13 +44,15 @@ export function PostponeLine({
       const picked = () => {
         const day = input.value;
         input.value = "";
-        // Not every phone's picker honours `min`.
+        if (!day) return;
+        // No `min` on the field: the browser would refuse an earlier day in its own language.
         if (day >= first) choose(day);
+        else toast.error(`Välj en dag från och med ${first === today ? "idag" : formatShortDay(first)}.`);
       };
       input.addEventListener("change", picked);
       return () => input.removeEventListener("change", picked);
     },
-    [choose, first],
+    [choose, first, today],
   );
 
   const openPicker = () => {
@@ -81,7 +85,6 @@ export function PostponeLine({
           <input
             ref={listen}
             type="date"
-            min={first}
             tabIndex={-1}
             aria-hidden
             className="absolute inset-0 size-full cursor-pointer opacity-0"
