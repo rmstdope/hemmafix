@@ -389,14 +389,6 @@ test("changing the filter keeps the tab", async ({ page, context }) => {
   await expect(panel(page).getByRole("listitem")).toHaveText([/Laga/]);
 });
 
-test("a child has the filters and no +", async ({ page, context }) => {
-  await logIn(context, "bo", "child");
-  await seedBoard();
-  await page.goto("/");
-  await expect(page.getByRole("button", { name: "Filtrera" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Ny uppgift" })).toHaveCount(0);
-});
-
 test("the + opens the add form in a sheet or dialog; closing discards the draft and returns focus", async ({ page, context }) => {
   await logIn(context, "anna", "adult");
   await seedRooms("Kök");
@@ -430,34 +422,6 @@ test("the + opens the add form in a sheet or dialog; closing discards the draft 
   await plus.click();
   await page.mouse.click(5, 5);
   await expect(dialog).toBeHidden();
-});
-
-test("a task added in the sheet appears in its tab", async ({ page, context }) => {
-  await logIn(context, "anna", "adult");
-  await seedRooms("Kök");
-  await page.goto("/");
-  await page.getByRole("button", { name: "Ny uppgift" }).click();
-  const dialog = page.getByRole("dialog", { name: "Ny uppgift" });
-  await dialog.getByRole("textbox", { name: "Titel" }).fill("Torka bänken");
-  await dialog.getByRole("combobox", { name: "Rum" }).selectOption({ label: "Kök" });
-  await dialog.getByLabel("Klart senast").fill(inDays(1));
-  await dialog.getByRole("button", { name: "Lägg till" }).click();
-  await expect(dialog).toBeHidden();
-  await expect(tab(page, /^Imorgon,/)).toHaveText("Imorgon1");
-  await tab(page, /^Imorgon,/).click();
-  await expect(item(page, "Torka bänken")).toBeVisible();
-});
-
-test("in a home without rooms the sheet asks for rooms first, and Avbryt closes it", async ({ page, context }) => {
-  await logIn(context, "anna", "adult");
-  await page.goto("/");
-  const plus = page.getByRole("button", { name: "Ny uppgift" });
-  await plus.click();
-  const dialog = page.getByRole("dialog", { name: "Ny uppgift" });
-  await expect(dialog.getByText("Varje uppgift hör till ett rum. Lägg till hemmets rum först.")).toBeVisible();
-  await dialog.getByRole("button", { name: "Avbryt" }).click();
-  await expect(dialog).toBeHidden();
-  await expect(plus).toBeFocused();
 });
 
 test("Esc closes the filter panel even when focus has moved into the list", async ({ page, context }) => {

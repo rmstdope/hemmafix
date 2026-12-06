@@ -313,23 +313,14 @@ for (const width of [320, 390]) {
   });
 }
 
-// A new member's controls miss the 300 px row by about a pixel with one system's emoji and make it
-// with another's, so only the rich member, who is far too wide, pins the dropped form.
-for (const width of [300, 320]) {
-  test(`at ${width} px a rich member's Listor controls drop under the home name`, { tag: RUN_ONCE }, async ({ page, context }) => {
-    const anna = await logIn(context, "anna", "adult");
-    await seedRichMember(anna.id);
-    await openPage(page, "/listor", VERIFY_NAME, width);
-    expectDropped(await pageHeader(page, "Listor", VERIFY_NAME));
-  });
-}
-
 test("at 320 px the longest home name wraps between words on Listor", { tag: RUN_ONCE }, async ({ page, context }) => {
   await logIn(context, "anna", "adult");
   await openPage(page, "/listor", LONG_NAME, 320);
   expectOneRow(await pageHeader(page, "Listor", LONG_NAME), 2);
 });
 
+// A new member's controls miss the 300 px row by about a pixel with one system's emoji and make it
+// with another's, so only the rich member, who is far too wide, pins the dropped form.
 for (const rich of [false, true]) {
   test(`from 300 to 400 px a ${rich ? "rich" : "new"} member's Listor header never breaks a word or overlaps`, { tag: RUN_ONCE }, async ({ page, context }) => {
     const anna = await logIn(context, "anna", "adult");
@@ -339,6 +330,10 @@ for (const rich of [false, true]) {
       await page.setViewportSize({ width, height: 700 });
       const h = await pageHeader(page, "Listor", VERIFY_NAME);
       const at = `at ${width} px`;
+      if (rich && (width === 300 || width === 320)) {
+        expect(h.top, at).toBeGreaterThan(h.header.y);
+        expect(h.lines, at).toBe(1);
+      }
       expect(h.broken, at).toEqual([]);
       expect(h.overlapping, at).toEqual([]);
       expect(h.clipped, at).toBe(false);

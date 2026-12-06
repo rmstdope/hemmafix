@@ -105,11 +105,11 @@ test("the server exits promptly on SIGTERM when an event stream is asked for aft
   });
 });
 
-// A page that has just loaded asks for more on its own: the calendar access, and the prefetch of
-// every part its bar links to. On a slow machine one of them is often still being answered when a
+// A page that has just loaded asks for more on its own, such as the prefetch of every part its bar
+// links to. On a slow machine one of them is often still being answered when a
 // deploy sends SIGTERM, and whatever it is (a page, a route), its answer must not leave the
 // connection open.
-const UNDER_WAY = ["/", "/healthz", "/api/calendar/access", "/api/calendar"];
+const UNDER_WAY = ["/", "/healthz"];
 for (const path of UNDER_WAY) {
   test(`the server exits promptly on SIGTERM while ${path} is being asked`, { tag: RUN_ONCE }, async ({ context }) => {
     await withServer(async (server, exited) => {
