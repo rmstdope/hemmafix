@@ -52,6 +52,7 @@ test("a failed Ny lista says so at the top, and the message goes with the closed
   await expect(dialog.getByRole("textbox", { name: "Namn" })).toHaveValue("Inköp");
 
   // Long enough to have been read over the sheet, far shorter than a notice stays.
+  // A real wait: the rule is about time passed, and a faked clock would drive sonner's timers too.
   await page.waitForTimeout(600);
   await dialog.getByRole("button", { name: "Stäng" }).click();
   await expect(dialog).toBeHidden();
@@ -97,10 +98,7 @@ test("a reward form's refusal says why above the sheet", async ({ page, context 
   await sheet.getByLabel("Pris i mynt").fill("50");
   await db.update(membership).set({ role: "child" }).where(eq(membership.userId, anna.id));
   await sheet.getByRole("button", { name: "Lägg till" }).click();
-  const shown = page.locator("[data-sonner-toast]");
-  await expect(shown).toBeVisible();
-  await expect.poll(async () => Math.round((await shown.boundingBox())?.y ?? -1)).toBe(16);
-  await expect.poll(() => uncovered(shown)).toBe(true);
+  await expectAtTop(page, "Det här får bara vuxna göra.");
   expect(await db.select().from(reward)).toHaveLength(0);
 });
 
