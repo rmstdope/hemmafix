@@ -1,6 +1,14 @@
-import "dotenv/config";
 import { fileURLToPath } from "node:url";
+import { config } from "dotenv";
 import { defineConfig } from "vitest/config";
+
+// Of the developer's .env, tests get the database address only: CI has none of the app's settings,
+// so a test that needs one sets it itself.
+const dotenv: Record<string, string> = {};
+config({ processEnv: dotenv, quiet: true });
+for (const name of ["DATABASE_URL", "TEST_DATABASE_URL"]) {
+  if (dotenv[name]) process.env[name] ??= dotenv[name];
+}
 
 // Workers inherit this; test/integration/setup.ts then repoints DATABASE_URL per file.
 process.env.TEST_DATABASE_URL ??= process.env.DATABASE_URL;

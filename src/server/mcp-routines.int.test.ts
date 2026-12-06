@@ -3,12 +3,9 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { chore, choreInstance, floor, household, membership, room, routine, routineTask, user } from "@/db/schema";
 import { listenForHomes } from "../../test/integration/notifications";
+import { handleMcpRequest } from "./mcp";
 
 process.env.ALLOWED_EMAILS = "anna@example.com, bo@example.com";
-process.env.BETTER_AUTH_SECRET = "integration-secret-not-for-production-0123456789";
-process.env.BETTER_AUTH_URL = "http://localhost:3000";
-
-const { handleMcpRequest } = await import("./mcp");
 
 const rpc = async (userId: string, method: string, params: unknown = {}) => {
   const res = await handleMcpRequest(

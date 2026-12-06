@@ -9,7 +9,8 @@ process.env.ALLOWED_EMAILS = "anna@example.com, bo@example.com";
 process.env.BETTER_AUTH_SECRET = "integration-secret-not-for-production-0123456789";
 process.env.BETTER_AUTH_URL = "http://localhost:3000";
 
-const { auth } = await import("./auth");
+const { getAuth } = await import("./auth");
+const auth = getAuth();
 const internal = async () => (await auth.$context).internalAdapter;
 
 const googleUser = (email: string, emailVerified = true) => ({ name: email.split("@")[0]!, email, emailVerified });

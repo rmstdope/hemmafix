@@ -1,6 +1,6 @@
-import { Input } from "@/components/ui/input";
 import { COOLDOWN_UNITS, cooldownUnitWord, type CooldownUnit } from "@/lib/cooldown";
 import { fieldClass } from "./field-class";
+import { NumberField } from "./number-field";
 
 /** "Kan göras igen efter": how long a bonus chore waits after it was done. */
 export function WaitField({
@@ -19,17 +19,7 @@ export function WaitField({
     <div className="space-y-1">
       <p className="text-muted-foreground">Kan göras igen efter</p>
       <div className="grid grid-cols-[5rem_1fr] items-center gap-2">
-        <Input
-          type="number"
-          name="waitInterval"
-          aria-label="Kan göras igen efter"
-          inputMode="numeric"
-          // No required, min or max: the browser's refusal is in its own language. The server answers instead.
-          step="any"
-          value={interval}
-          onChange={(e) => onInterval(e.target.value)}
-          className="h-11 text-base md:text-sm"
-        />
+        <NumberField name="waitInterval" label="Kan göras igen efter" value={interval} onChange={onInterval} />
         <select
           name="waitUnit"
           aria-label="Enhet"
