@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { addCalendarEvent } from "@/app/actions";
 import { Sheet } from "@/components/sheet";
 import { Button } from "@/components/ui/button";
-import { Toaster } from "@/components/ui/sonner";
 import type { CalendarView } from "@/lib/calendar";
 import type { EventDraft } from "@/lib/event-draft";
 import { changesBetween, endsBeforeStart, isComplete, movedEnd, normalized, type EventForm } from "@/lib/event-form";
@@ -14,9 +13,6 @@ import type { CalendarWriteResult } from "@/server/calendar-write";
 import { DiscardNewBox, PermissionBox } from "./event-boxes";
 import { EventFormFields } from "./event-form-fields";
 import { allowChangeForNewEvent } from "./new-event";
-
-/** Notes shown in the sheet itself: the page's own are behind a modal dialog. */
-const NOTES = "new-event-sheet";
 
 export type Added = { title: string; eventId: string; firstDay: string; view: CalendarView };
 
@@ -71,7 +67,7 @@ export function NewEventSheet({
     onClose();
   };
 
-  const failed = () => toast.error(SAVE_FAILED, { toasterId: NOTES });
+  const failed = () => toast.error(SAVE_FAILED);
 
   const add = async () => {
     if (pending) return;
@@ -147,7 +143,6 @@ export function NewEventSheet({
             </Button>
           </div>
         </form>
-        <Toaster id={NOTES} position="top-center" offset={{ top: "1rem" }} mobileOffset={{ top: "1rem" }} />
       </Sheet>
       {box === "discard" && <DiscardNewBox {...boxProps} onDiscard={onClose} />}
       {box === "permission" && <PermissionBox {...boxProps} onContinue={toGoogle} />}

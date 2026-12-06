@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { changeCalendarEvent, removeCalendarEvent } from "@/app/actions";
 import { Sheet } from "@/components/sheet";
 import { Button } from "@/components/ui/button";
-import { Toaster } from "@/components/ui/sonner";
 import { authClient } from "@/lib/auth-client";
 import { calendarLinkRequest, type CalendarAction, type CalendarView } from "@/lib/calendar";
 import { mapLink, type EventDetails, type EventGuest, type OpenSheet } from "@/lib/event-details";
@@ -20,9 +19,6 @@ import { EventFormFields } from "./event-form-fields";
 const FIRST_GUESTS = 5;
 
 const LINK = "rounded-sm underline underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
-
-/** Notes shown in the sheet itself: the page's own are behind a modal dialog. */
-const NOTES = "event-sheet";
 
 type Form = { initial: EventForm; values: EventForm };
 type Box = "save" | "remove" | "discard" | { permissionFor: CalendarAction };
@@ -106,7 +102,7 @@ export function EventSheet({
     setForm(null);
   };
 
-  const failed = () => toast.error(SAVE_FAILED, { toasterId: NOTES });
+  const failed = () => toast.error(SAVE_FAILED);
 
   /** Sends a write, and deals with every answer but success, which `done` takes. */
   async function write(
@@ -137,7 +133,7 @@ export function EventSheet({
         setBox(null);
         setForm(null);
         onWritten(answer.view, answer.eventId);
-        toast.success("Ändringen är sparad", { toasterId: NOTES });
+        toast.success("Ändringen är sparad");
       },
     );
 
@@ -226,7 +222,6 @@ export function EventSheet({
             <Rows details={details} />
           )}
         </div>
-        <Toaster id={NOTES} position="top-center" offset={{ top: "1rem" }} mobileOffset={{ top: "1rem" }} />
       </Sheet>
       {box === "save" && (
         <SaveBox

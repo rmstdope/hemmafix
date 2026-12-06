@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { disconnectApp } from "@/app/actions";
+import { DialogNotices } from "@/components/notices";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 export type ConnectedApp = {
@@ -166,6 +167,7 @@ export function ConnectedApps({ apps }: { apps: ConnectedApp[] }) {
                 Avbryt
               </button>
             </div>
+            <DialogNotices />
           </div>
         )}
       </dialog>
