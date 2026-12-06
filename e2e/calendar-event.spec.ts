@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { addDays, todayIso } from "../src/lib/dates";
 import { grantCalendar, logIn } from "./support/family";
 import { allDay, startGoogle, timed, type GoogleEvent } from "./support/google";
+import { afterNextLook } from "./support/look";
 import { RUN_ONCE } from "./support/tags";
 import { expect, test as base } from "./support/test";
 
@@ -17,8 +18,6 @@ const test = base.extend<{ google: Awaited<ReturnType<typeof startGoogle>> }>({
 const card = (page: Page, title: string) => page.getByRole("main").getByRole("button", { name: title });
 const sheet = (page: Page) => page.getByRole("dialog");
 const close = (page: Page) => sheet(page).getByRole("button", { name: "Stäng" });
-/** A change in Google reaches an open page with the next look, well within this. */
-const LIVE = { timeout: 25_000 };
 
 const longDate = new Intl.DateTimeFormat("sv-SE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 /** The day `days` from today as the sheet writes it. */
@@ -238,36 +237,36 @@ test("the cards and the sheet work from the keyboard", async ({ page, context, g
 });
 
 test("a change in Google shows in the open sheet, and so does a deletion", async ({ page, context, google }) => {
-  test.setTimeout(120_000);
   const training = timed("Fotboll", 1, "18:00", "19:00", "Planen");
   google.events = [training];
   const me = await logIn(context, "anna", "adult");
   await grantCalendar(me.id);
+  await page.clock.install();
   await page.goto("/kalender");
   await card(page, "Fotboll").click();
   await expect(sheet(page).getByText("Planen")).toBeVisible();
 
   // A Google that does not answer takes nothing from the open sheet.
   google.down = true;
-  await expect(page.getByRole("main").getByText("Kunde inte hämta kalendern")).toBeVisible(LIVE);
+  await afterNextLook(page, () => expect(page.getByRole("main").getByText("Kunde inte hämta kalendern")).toBeVisible({ timeout: 1_000 }));
   await expect(sheet(page).getByText("Planen")).toBeVisible();
   google.down = false;
 
   // Moved to another day, so the card that opened the sheet is drawn anew: focus goes to it.
   google.events = [{ ...timed("Fotboll", 3, "18:00", "19:00", "Planen"), id: training.id }];
-  await expect(sheet(page).getByText(day(3), { exact: true })).toBeVisible(LIVE);
+  await afterNextLook(page, () => expect(sheet(page).getByText(day(3), { exact: true })).toBeVisible({ timeout: 1_000 }));
   await close(page).click();
   await expect(card(page, "Fotboll")).toBeFocused();
   await card(page, "Fotboll").click();
 
   // Moved past the days that are listed, which is a change and no deletion.
   google.events = [{ ...timed("Innebandy", 40, "18:00", "19:00", "Hallen"), id: training.id }];
-  await expect(page.getByRole("dialog", { name: "Innebandy" })).toBeVisible(LIVE);
+  await afterNextLook(page, () => expect(page.getByRole("dialog", { name: "Innebandy" })).toBeVisible({ timeout: 1_000 }));
   await expect(sheet(page).getByText(day(40), { exact: true })).toBeVisible();
   await expect(sheet(page).getByText("Hallen")).toBeVisible();
 
   google.events = [];
-  await expect(sheet(page).getByText("Händelsen är borttagen", { exact: true })).toBeVisible(LIVE);
+  await afterNextLook(page, () => expect(sheet(page).getByText("Händelsen är borttagen", { exact: true })).toBeVisible({ timeout: 1_000 }));
   await expect(page.getByRole("dialog", { name: "Innebandy" })).toBeVisible();
   await expect(sheet(page).getByText("Någon tog bort den i Google Kalender.", { exact: true })).toBeVisible();
   await expect(sheet(page).getByText("Hallen")).toHaveCount(0);
