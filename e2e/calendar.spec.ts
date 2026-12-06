@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { CALENDAR_CHANGE_SCOPE, CALENDAR_SCOPE } from "../src/lib/calendar";
 import { grantCalendar, logIn } from "./support/family";
 import { allDay, startGoogle, timed } from "./support/google";
+import { afterNextLook } from "./support/look";
 import { RUN_ONCE } from "./support/tags";
 import { expect, test as base } from "./support/test";
 
@@ -20,8 +21,6 @@ const dot = (page: Page) => tab(page).locator("[data-calendar-dot]");
 const card = (page: Page, title: string) => page.getByRole("main").getByRole("listitem").filter({ hasText: title });
 const heading = (page: Page, name: string) => page.getByRole("heading", { name });
 const retry = (page: Page) => page.getByRole("button", { name: "Försök igen" });
-/** A change in Google reaches an open page with the next look, well within this. */
-const LIVE = { timeout: 25_000 };
 
 test("someone without access is reminded everywhere, invited, and sent to Google", async ({ page, context, google }) => {
   google.events = [timed("Hemlig", 1, "10:00", "11:00")];
@@ -112,23 +111,23 @@ for (const [person, role] of [
 }
 
 test("a change in Google reaches the open page, and a withdrawn access asks again", async ({ page, context, google }) => {
-  test.setTimeout(90_000);
   const training = timed("Fotboll", 1, "18:00", "19:00");
   google.events = [training];
   const me = await logIn(context, "anna", "adult");
   await grantCalendar(me.id);
+  await page.clock.install();
   await page.goto("/kalender");
   await expect(card(page, "Fotboll")).toBeVisible();
   // A mark that a reload would lose.
   await page.evaluate(() => document.body.setAttribute("data-open", "same"));
 
   google.events = [{ ...training, summary: "Innebandy" }, timed("Tandläkare", 2, "08:15", "09:00")];
-  await expect(card(page, "Innebandy")).toBeVisible(LIVE);
+  await afterNextLook(page, () => expect(card(page, "Innebandy")).toBeVisible({ timeout: 1_000 }));
   await expect(card(page, "Tandläkare")).toBeVisible();
   await expect(card(page, "Fotboll")).toHaveCount(0);
 
   google.withdrawn = true;
-  await expect(heading(page, "Se familjens kalender här")).toBeVisible(LIVE);
+  await afterNextLook(page, () => expect(heading(page, "Se familjens kalender här")).toBeVisible({ timeout: 1_000 }));
   await expect(dot(page)).toBeVisible();
   await expect(card(page, "Innebandy")).toHaveCount(0);
   await expect(page.locator("body")).toHaveAttribute("data-open", "same");

@@ -5,6 +5,7 @@ import { addDays, todayIso } from "../src/lib/dates";
 import { addedNote } from "../src/lib/event-form";
 import { allowCalendarChange, grantCalendar, logIn } from "./support/family";
 import { startGoogle, timed } from "./support/google";
+import { afterNextLook } from "./support/look";
 import { RUN_ONCE } from "./support/tags";
 import { expect, test as base } from "./support/test";
 
@@ -26,8 +27,6 @@ const part = (page: Page, group: "Börjar" | "Slutar", name: "Datum" | "Tid") =>
 const box = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
 const note = (page: Page, text: string) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 const plus = (page: Page) => button(page, "Ny händelse");
-/** A change in Google reaches an open page with the next look, well within this. */
-const LIVE = { timeout: 25_000 };
 
 async function openAsAnna({ page, context }: { page: Page; context: BrowserContext }, { change = true } = {}) {
   const anna = await logIn(context, "anna", "adult");
@@ -37,13 +36,14 @@ async function openAsAnna({ page, context }: { page: Page; context: BrowserConte
 }
 
 test("an event is added from the round +, and every open Kalender shows it", async ({ page, context, google, browser }) => {
-  test.setTimeout(90_000);
   google.events = [timed("Simskola", 1, "10:00", "11:00")];
+  await page.clock.install();
   await openAsAnna({ page, context });
   const other = await browser.newContext();
   const bo = await logIn(other, "bo", "child");
   await grantCalendar(bo.id);
   const theirs = await other.newPage();
+  await theirs.clock.install();
   await theirs.goto(new URL("/kalender", page.url()).href);
   await expect(plus(theirs)).toBeVisible();
 
@@ -105,9 +105,11 @@ test("an event is added from the round +, and every open Kalender shows it", asy
   const made = page.getByRole("main").locator("li", { hasText: "Fika med farmor" });
   await expect(made).toContainText("10:00–11:00");
   await expect(made).toHaveAttribute("data-added", "true");
+  // The outline goes after a few seconds, which the clock is moved past.
+  await page.clock.fastForward(3_000);
   await expect(made).not.toHaveAttribute("data-added");
   expect(google.writes).toMatchObject([{ method: "POST", body: { summary: "Fika med farmor" } }]);
-  await expect(card(theirs, "Fika med farmor")).toBeVisible(LIVE);
+  await afterNextLook(theirs, () => expect(card(theirs, "Fika med farmor")).toBeVisible({ timeout: 1_000 }));
 
   // Its creator can change and remove it at once.
   await card(page, "Fika med farmor").click();
