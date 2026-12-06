@@ -47,10 +47,10 @@ export function NameDialog({
           className="h-11 w-full rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
         />
         <div className="mt-4 flex justify-end gap-2">
-          <button type="button" onClick={onClose} disabled={pending} className="h-11 rounded-xl border px-4 font-semibold disabled:opacity-50">
+          <button type="button" onClick={() => !pending && onClose()} aria-disabled={pending} className="h-11 rounded-xl border px-4 font-semibold aria-disabled:opacity-50">
             Avbryt
           </button>
-          <button type="submit" disabled={pending} className="h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">
+          <button type="submit" aria-disabled={pending} className="h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground aria-disabled:opacity-50">
             {submitLabel}
           </button>
         </div>

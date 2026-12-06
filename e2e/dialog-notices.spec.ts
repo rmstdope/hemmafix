@@ -70,6 +70,8 @@ test("a failed Byt namn says so above the window", async ({ page, context }) => 
   await rename.getByRole("button", { name: "Spara" }).click();
   await expectAtTop(page, FAILED);
   await expect(rename.getByRole("textbox", { name: "Namn" })).toHaveValue("Matinköp");
+  // A keyboard user keeps their place: a button that is disabled while saving drops focus to <body>.
+  await expect.poll(() => rename.evaluate((d) => d.contains(document.activeElement))).toBe(true);
 });
 
 test("a refused list sharing says why above the sheet", async ({ page, context }) => {
