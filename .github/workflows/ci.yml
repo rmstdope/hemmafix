@@ -85,7 +85,8 @@ jobs:
   # The end-to-end suite, split over machines so that the verdict comes in minutes: each shard
   # runs its share two tests at a time, each with a server and database of its own on the shard's
   # Postgres. The shards together are the whole suite; `e2e` below is the required check that
-  # stands for all of them. Few shards, so that runs that overlap queue less for runners.
+  # stands for all of them. Few shards, so that runs that overlap queue less for runners. Each
+  # shard spends about 45 seconds getting ready, so more of them cost more runners than time.
   e2e-shard:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -93,7 +94,7 @@ jobs:
       # A failure in one shard must not stop the tests in the others.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7]
+        shard: [1, 2, 3, 4]
     services:
       postgres:
         image: postgres:17-alpine
