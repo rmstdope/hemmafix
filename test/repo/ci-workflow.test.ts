@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 // Only the mistakes in the workflow that would pass unnoticed. A broken step, build or trigger
 // shows itself in the run, and needs no test here. REL-3 asks for more: a pull request that changes
-// only docs/ is rare, so what breaks it shows itself late.
+// only docs/ or the agreed lists is rare, so what breaks it shows itself late.
 
 // Read as text: the project has no YAML dependency, and these are the lines that matter.
 const workflow = readFileSync(".github/workflows/ci.yml", "utf8");
@@ -34,12 +34,15 @@ const workingJobs = ["checks", "e2e-shard", "production-image"];
 
 // REL-3 also rests on the required check `e2e` passing after shards that skipped their steps,
 // pinned under "the required check `e2e`" below.
-describe("REL-3: a docs-only merge releases nothing", () => {
+describe("REL-3: a merge of only docs and the agreed lists releases nothing", () => {
   // A run that succeeds without a deployment manifest blocks rmstdope-infra, which takes the
   // latest successful run. So there must be no run at all.
   it("starts no run on its push to main, so nothing is published", () => {
     expect(block(block(workflow, "on", 0), "push", 2)).toBe(
-      ['    branches: [main]', '    paths-ignore: ["docs/**"]'].join("\n"),
+      [
+        "    branches: [main]",
+        '    paths-ignore: ["docs/**", ".cerebro/requirements.md", ".cerebro/test-architecture.md"]',
+      ].join("\n"),
     );
   });
 
