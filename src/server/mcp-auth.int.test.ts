@@ -8,7 +8,8 @@ process.env.ALLOWED_EMAILS = "anna@example.com";
 process.env.BETTER_AUTH_SECRET = "integration-secret-not-for-production-0123456789";
 process.env.BETTER_AUTH_URL = "http://localhost:3000";
 
-const { auth } = await import("./auth");
+const { getAuth } = await import("./auth");
+const auth = getAuth();
 const get = (path: string) => auth.handler(new Request(`http://localhost:3000${path}`));
 
 beforeAll(async () => {
