@@ -1,5 +1,6 @@
-// The server actions as a browser calls them, for an adult and for a child. Hidden buttons are
-// not a permission check: a child can call any action directly, so each must refuse on its own.
+// The server actions as a browser calls them, and only what actions.ts decides itself: who is
+// logged in, the shape of the arguments, how a refusal is answered in Swedish and what is
+// refreshed. Who may do what is tested at the server function that decides it (src/server/).
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
@@ -54,15 +55,6 @@ describe("postponing", () => {
     return { ...t, due: (await openInstance(t.choreId))!.dueDate! };
   };
 
-  it("is refused for a child, with a fresh list", async () => {
-    const t = await dated();
-    as(f.child);
-
-    expect(await actions.postponeInstance(t.instanceId, later())).toEqual(FORBIDDEN);
-    expect(await actions.undoPostpone(t.instanceId, { to: t.due, version: "1.1" })).toEqual(FORBIDDEN);
-    expect((await openInstance(t.choreId))!.dueDate).toBe(t.due);
-  });
-
   it("hands back what Ångra needs, and Ångra restores the day", async () => {
     const t = await dated();
     as(f.adult);
@@ -91,35 +83,8 @@ describe("postponing", () => {
 describe("as a child", () => {
   beforeEach(() => as(f.child));
 
-  it("cannot rename the home, add or delete rooms, or change roles", async () => {
-    expect(await actions.renameHousehold({ ok: false }, form({ name: "Bos hus" }))).toEqual(FORBIDDEN);
-    expect(await actions.addRoom({ ok: false }, form({ name: "Bos rum" }))).toEqual(FORBIDDEN);
-    expect(await actions.deleteRoom(f.kitchen.id)).toEqual(FORBIDDEN);
-    expect(await actions.setMemberRole(f.child.userId, "adult")).toEqual(FORBIDDEN);
-    expect(await db.select().from(room).where(eq(room.householdId, f.homeId))).toHaveLength(2);
-  });
-
-  it("cannot create, assign or delete tasks", async () => {
-    expect(
-      await actions.createChore({ ok: false }, form({ title: "Godis", roomId: f.kitchen.id, interval: "1", unit: "day" })),
-    ).toEqual(FORBIDDEN);
-    const t = await weeklyTask();
-    expect(await actions.assignInstance(t.instanceId, f.child.userId)).toEqual(FORBIDDEN);
-    expect(await actions.assignChore(t.choreId, f.child.userId)).toEqual(FORBIDDEN);
-    expect(await actions.deleteChore(t.choreId)).toEqual(FORBIDDEN);
-    expect(
-      await actions.editChore(t.instanceId, { ok: false }, form({ title: "Godis", roomId: f.kitchen.id, kind: "once" })),
-    ).toEqual(FORBIDDEN);
-    expect(await actions.renameRoom(f.kitchen.id, "Godisrum")).toEqual(FORBIDDEN);
-
-    const [c] = await db.select().from(chore);
-    expect(c).toMatchObject({ assigneeId: null, archivedAt: null });
-    expect((await openInstance(t.choreId))!.assigneeId).toBeNull();
-  });
-
-  it("can tick off a task and undo their own tick, but not an adult's", async () => {
+  it("gets the report of a tick-off and of its undo", async () => {
     const mine = await weeklyTask("Diska");
-    const annas = await weeklyTask("Damma");
 
     // The first tick of the day also reports the day's chest.
     expect(await actions.completeInstance(mine.instanceId)).toEqual({
@@ -127,57 +92,31 @@ describe("as a child", () => {
       report: { ...TICKED, chestId: expect.any(String), chestCoins: expect.any(Number), badges: expect.any(Array) },
     });
     expect(await actions.uncompleteInstance(mine.instanceId)).toEqual(UNDONE);
-
-    as(f.adult);
-    await actions.completeInstance(annas.instanceId);
-    as(f.child);
-    expect(await actions.uncompleteInstance(annas.instanceId)).toEqual(FORBIDDEN);
   });
 
-  it("is refused a repeating task before its day, whatever the screen showed", async () => {
-    const t = await weeklyTask("Diska", "recurring");
-    as(f.adult);
-    await actions.completeInstance(t.instanceId);
-    as(f.child);
-    const next = await openInstance(t.choreId);
-    expect(await actions.completeInstance(next!.id)).toEqual({ ok: false, error: expect.stringMatching(/^Diska kan bockas av .+\.$/) });
-    expect((await openInstance(t.choreId))!.id).toBe(next!.id);
-  });
-
-  it("is asked before an undo that takes spent coins, and the undo goes ahead once confirmed", async () => {
+  it("refreshes nothing when an undo only asks, and passes the yes on", async () => {
     const mine = await weeklyTask("Diska");
     await actions.completeInstance(mine.instanceId);
     const [own] = await db.select().from(choreInstance).where(eq(choreInstance.id, mine.instanceId));
     await db
       .insert(lookPurchase)
-      .values({ householdId: f.homeId, userId: f.child.userId, kind: "coin", key: "silver", price: own!.coins ?? 0 });
+      .values({ householdId: f.homeId, userId: f.child.userId, kind: "coin", key: "silver", price: own!.coins! });
+    const notify = vi.spyOn(chores, "notifyHouseholdChanged");
+    refresh.mockClear();
 
-    const asked = await actions.uncompleteInstance(mine.instanceId);
-    const debt = { own: true, name: "Bo", balance: -(own!.coins ?? 0) };
-    expect(asked).toEqual({ ok: true, report: { kind: "asked", confirm: debt } });
-    expect((await db.select().from(choreInstance).where(eq(choreInstance.id, mine.instanceId)))[0]!.completedAt).not.toBeNull();
+    expect(await actions.uncompleteInstance(mine.instanceId)).toMatchObject({ ok: true, report: { kind: "asked" } });
+    expect(refresh).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
 
-    expect(await actions.uncompleteInstance(mine.instanceId, true)).toEqual({ ok: true, report: { kind: "undone", debt } });
-    expect((await db.select().from(choreInstance).where(eq(choreInstance.id, mine.instanceId)))[0]!.completedAt).toBeNull();
+    expect(await actions.uncompleteInstance(mine.instanceId, true)).toMatchObject({ ok: true, report: { kind: "undone" } });
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(notify).toHaveBeenCalledWith(f.homeId);
+    notify.mockRestore();
   });
 });
 
 describe("as an adult", () => {
   beforeEach(() => as(f.adult));
-
-  it("tells an adult who ticks a repeating task early that it gave no coins", async () => {
-    const t = await weeklyTask("Diska", "recurring");
-    expect((await actions.completeInstance(t.instanceId)).ok).toBe(true);
-    const next = await openInstance(t.choreId);
-    expect(await actions.completeInstance(next!.id)).toEqual({
-      ok: true,
-      report: {
-        ...TICKED,
-        badges: expect.any(Array),
-        notice: expect.stringMatching(/^Diska är klar\. Inga mynt, eftersom den inte är dags förrän .+\.$/),
-      },
-    });
-  });
 
   it("says who reached the level a tick-off reports", async () => {
     const t = await weeklyTask("Storstäda");
@@ -236,56 +175,6 @@ describe("as an adult", () => {
   });
 });
 
-describe("another household's data", () => {
-  let theirs: { choreId: string; instanceId: string };
-
-  beforeEach(async () => {
-    const { id } = await chores.createChore(f.neighbour, { title: "Tvätta bilen", roomId: f.garage.id, kind: "once" });
-    const [instance] = await db.select().from(choreInstance).where(eq(choreInstance.choreId, id));
-    theirs = { choreId: id, instanceId: instance!.id };
-    as(f.adult);
-  });
-
-  it("cannot be ticked off, assigned or deleted by an adult of this household", async () => {
-    expect((await actions.completeInstance(theirs.instanceId)).ok).toBe(false);
-    expect((await actions.assignInstance(theirs.instanceId, f.adult.userId)).ok).toBe(false);
-    expect((await actions.assignChore(theirs.choreId, f.adult.userId)).ok).toBe(false);
-    await actions.deleteChore(theirs.choreId);
-
-    expect(await openInstance(theirs.choreId)).toMatchObject({ completedAt: null, assigneeId: null });
-    expect((await db.select().from(chore).where(eq(chore.id, theirs.choreId)))[0]!.archivedAt).toBeNull();
-  });
-
-  it("cannot have a tick undone by an adult of this household", async () => {
-    await chores.completeInstance(f.neighbour, theirs.instanceId);
-    expect((await actions.uncompleteInstance(theirs.instanceId)).ok).toBe(false);
-    expect(await openInstance(theirs.choreId)).toBeUndefined();
-  });
-
-  it("cannot have its rooms used or deleted, or its members' roles changed", async () => {
-    expect((await actions.createChore({ ok: false }, form({ title: "x", roomId: f.garage.id, kind: "once" }))).ok).toBe(false);
-    await actions.deleteRoom(f.garage.id);
-    expect(await db.select().from(room).where(eq(room.id, f.garage.id))).toHaveLength(1);
-    expect(await actions.setMemberRole(f.neighbour.userId, "child")).toEqual({
-      ok: false,
-      error: "Personen finns inte i hemmet",
-    });
-  });
-
-  it("cannot be assigned tasks of this household", async () => {
-    const t = await weeklyTask();
-    expect(await actions.assignInstance(t.instanceId, f.neighbour.userId)).toEqual({
-      ok: false,
-      error: "Personen finns inte i hemmet",
-    });
-    expect(await actions.assignChore(t.choreId, f.neighbour.userId)).toEqual({
-      ok: false,
-      error: "Personen finns inte i hemmet",
-    });
-    expect((await openInstance(t.choreId))!.assigneeId).toBeNull();
-  });
-});
-
 describe("disconnecting an app", () => {
   beforeEach(async () => {
     await db.delete(oauthClient);
@@ -314,19 +203,6 @@ describe("disconnecting an app", () => {
     expect(await db.select().from(oauthRefreshToken)).toEqual([]);
   });
 
-  it("refuses a child, and leaves the connection alone", async () => {
-    const id = await connect(f.child.userId);
-    as(f.child);
-    expect(await actions.disconnectApp(id)).toEqual(FORBIDDEN);
-    expect(await db.select().from(oauthRefreshToken)).toHaveLength(1);
-  });
-
-  it("does not disconnect somebody else's app", async () => {
-    const id = await connect(f.neighbour.userId);
-    as(f.adult);
-    await actions.disconnectApp(id);
-    expect(await db.select().from(oauthRefreshToken)).toHaveLength(1);
-  });
 });
 
 describe("when logged out", () => {
@@ -494,7 +370,7 @@ describe("addRoutine", () => {
     expect(await db.select().from(chore).where(eq(chore.householdId, f.homeId))).toHaveLength(2);
   });
 
-  it("refuses a child, and a routine that is gone", async () => {
+  it("answers a refusal with its Swedish words: a child, and a routine that is gone", async () => {
     as(f.child);
     expect(await actions.addRoutine({ ok: false }, fields("00000000-0000-4000-8000-000000000000"))).toEqual(FORBIDDEN);
     as(f.adult);

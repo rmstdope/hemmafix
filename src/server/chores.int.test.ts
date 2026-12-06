@@ -366,6 +366,16 @@ describe("uncompleteInstance", () => {
     expect((await open()).map((i) => i.title)).toEqual(["Damma"]);
   });
 
+  it("refuses an instance of another home", async () => {
+    await createChore(f.neighbour, { title: "Tvätta bilen", roomId: f.garage.id, kind: "once" });
+    const [theirs] = await listOpenInstances(f.neighbour, {});
+    await completeInstance(f.neighbour, theirs!.id);
+
+    await expect(uncompleteInstance(f.adult, theirs!.id)).rejects.toThrow("finns inte längre");
+
+    expect(await listOpenInstances(f.neighbour, {})).toHaveLength(0);
+  });
+
   it("cannot bring back a deleted task", async () => {
     const { id } = await createChore(f.adult, weekly("Diska"));
     const [first] = await open();
