@@ -258,7 +258,6 @@ export function AddChoreForm({
                   }}
                   aria-label="Titel"
                   autoComplete="off"
-                  required
                   maxLength={200}
                   className="h-11 text-base md:text-sm"
                 />
