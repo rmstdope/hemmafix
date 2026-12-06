@@ -460,3 +460,18 @@ test("long names wrap, nothing overflows, and Tab goes in reading order", { tag:
     "Kaffe: bocka av",
   ]);
 });
+
+test("the footer buttons of a list window show the focus ring when reached by keyboard", async ({ page, context }) => {
+  await logIn(context, "anna", "adult");
+  await go(page, "/listor");
+  await newList(page).click();
+  const dialog = page.getByRole("dialog", { name: "Ny lista" });
+  await dialog.getByRole("textbox", { name: "Namn" }).fill("Inköp");
+  const ringOf = (name: string) => dialog.getByRole("button", { name }).evaluate((el) => getComputedStyle(el).boxShadow);
+  // A key press puts the page in keyboard mode, so a focused button matches :focus-visible.
+  await page.keyboard.press("Tab");
+  for (const name of ["Skapa"]) {
+    await dialog.getByRole("button", { name }).focus();
+    expect(await ringOf(name), `${name} has a focus ring`).not.toBe("none");
+  }
+});

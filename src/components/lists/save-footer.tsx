@@ -20,14 +20,14 @@ export function SaveFooter({
   return (
     <div className="mt-4 flex justify-end gap-2">
       {onCancel && (
-        <button type="button" onClick={() => !pending && onCancel()} aria-disabled={pending} className="h-11 rounded-xl border px-4 font-semibold aria-disabled:opacity-50">
+        <button type="button" onClick={() => !pending && onCancel()} aria-disabled={pending} className="h-11 rounded-xl border px-4 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:opacity-50">
           Avbryt
         </button>
       )}
       <button
         type="submit"
         aria-disabled={pending}
-        className={cn("h-11 rounded-xl px-4 font-semibold aria-disabled:opacity-50", destructive ? "bg-destructive text-white" : "bg-primary text-primary-foreground")}
+        className={cn("h-11 rounded-xl px-4 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:opacity-50", destructive ? "bg-destructive text-white" : "bg-primary text-primary-foreground")}
       >
         {submitLabel}
       </button>
