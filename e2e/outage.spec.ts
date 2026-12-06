@@ -43,10 +43,10 @@ test("an open page stays as it was while the server is unreachable, and catches 
 
 // While the app is down its event stream fails too: behind the production proxy as a 502, which
 // ends EventSource's own retries for good, and locally as a refused connection, which it retries.
-for (const [down, refuse] of [
-  ["answers 502", (route) => route.fulfill({ status: 502 })],
-  ["refuses the connection", (route) => route.abort("connectionrefused")],
-] as const satisfies readonly (readonly [string, Parameters<Page["route"]>[1]])[]) {
+for (const [down, refuse, quickRetry] of [
+  ["answers 502", (route) => route.fulfill({ status: 502 }), false],
+  ["refuses the connection", (route) => route.abort("connectionrefused"), true],
+] as const satisfies readonly (readonly [string, Parameters<Page["route"]>[1], boolean])[]) {
   test(`a page whose event stream failed while the server ${down} catches up once it answers`, { tag: RUN_ONCE }, async ({
     page,
     context,
@@ -56,7 +56,16 @@ for (const [down, refuse] of [
     // The stream must have failed before the server answers again, or it would simply open.
     let failed!: () => void;
     const streamFailed = new Promise<void>((resolve) => (failed = resolve));
+    let opened = false;
     await page.route("**/api/events", async (route) => {
+      if (quickRetry && !opened) {
+        // The browser retries a refused connection after the delay its last stream asked for, 5 s
+        // from the real server. This opening answer asks for 0.1 s, and ends, so the test does not
+        // sit out the real delay; every attempt after it is refused.
+        opened = true;
+        await route.fulfill({ status: 200, contentType: "text/event-stream", body: "retry: 100\n\n" });
+        return;
+      }
       await refuse(route);
       failed();
     });

@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { CONFETTI_MS } from "../src/lib/celebrations";
 import { reward } from "../src/db/schema";
 import { nuEmpty } from "./support/board";
 import { db, logIn, logInWithChestTaken, seedChore, seedDone, seedRooms } from "./support/family";
@@ -20,11 +21,17 @@ async function oneTask(page: Page, context: Parameters<typeof logIn>[0], titles 
 }
 
 test("ticking off the last task in Nu drops confetti for about two seconds and says so", async ({ page, context }) => {
+  await page.clock.install();
   await oneTask(page, context);
   await tick(page, "Diska");
   await expect(nuEmpty(page)).toBeVisible();
   await expect(confetti(page)).toBeVisible();
-  await expect(confetti(page)).toBeHidden({ timeout: 4_000 });
+  // The confetti's own timer, run by hand: part-way it is still falling, then it is gone. The clock
+  // also runs in real time, so the first step leaves room for a slow poll of the line above.
+  await page.clock.runFor(CONFETTI_MS / 2);
+  await expect(confetti(page)).toBeVisible();
+  await page.clock.runFor(CONFETTI_MS);
+  await expect(confetti(page)).toBeHidden();
 });
 
 test("ticking off a task while others are left in Nu gives no confetti", async ({ page, context }) => {
