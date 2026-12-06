@@ -114,11 +114,18 @@ test("a room chosen in Ändra and removed elsewhere meanwhile has to be chosen a
   await db.execute(sql`select pg_notify('hemmafix_tasks', ${home!.id})`);
   await expect(roomSelect.locator("option", { hasText: "Tvättstuga" })).toHaveCount(0);
 
-  // Not quietly another room: back to "Välj rum", and Spara does not save until one is picked.
+  // Not quietly another room: back to "Välj rum", and the server refuses Spara until one is picked.
   await expect(roomSelect).toHaveValue("");
   await form.getByRole("button", { name: "Spara" }).click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Välj ett rum" })).toBeVisible();
   await expect(form).toBeVisible();
   await expect(page.getByText("Uppgiften är ändrad")).toHaveCount(0);
+
+  // An empty title is answered by the server too, not by the browser.
+  await form.getByRole("textbox", { name: "Titel" }).fill("");
+  await form.getByRole("button", { name: "Spara" }).click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Skriv vad som ska göras" })).toBeVisible();
+  await form.getByRole("textbox", { name: "Titel" }).fill("Diska");
   const [saved] = await db.select({ roomId: chore.roomId }).from(chore).where(eq(chore.id, diska.id));
   expect(saved!.roomId).toBe(rooms["Kök"]!.id);
 

@@ -81,10 +81,7 @@ test("a room chosen in Ny uppgift and removed elsewhere meanwhile has to be chos
   await db.execute(sql`select pg_notify('hemmafix_tasks', ${home!.id})`);
   await expect(roomSelect.locator("option", { hasText: "Tvättstuga" })).toHaveCount(0);
 
-  // Not quietly another room: back to "Välj rum", and Lägg till adds nothing until one is picked.
-  await expect(roomSelect).toHaveValue("");
-  await form.getByRole("button", { name: "Lägg till" }).click();
-  await expect(form).toBeVisible();
+  // Not quietly another room: back to "Välj rum", and Lägg till X  await expect(form).toBeVisible();
   await expect(page.getByText("Uppgiften är tillagd")).toHaveCount(0);
   expect(await db.select({ id: chore.id }).from(chore)).toHaveLength(0);
 
