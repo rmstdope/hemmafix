@@ -36,7 +36,7 @@ async function openAsAnna({ page, context }: { page: Page; context: BrowserConte
   return anna;
 }
 
-test("an event is added from the round +, and every open Kalender shows it", async ({ page, context, google, browser }) => {
+test("an event is added from the round +, and every open Kalender shows it", { tag: RUN_ONCE }, async ({ page, context, google, browser }) => {
   google.events = [timed("Simskola", 1, "10:00", "11:00")];
   await page.clock.install();
   await openAsAnna({ page, context });

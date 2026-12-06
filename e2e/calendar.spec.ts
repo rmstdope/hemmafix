@@ -105,7 +105,7 @@ test("an adult sees the coming days", async ({ page, context, google }) => {
   await expect(dot(page)).toHaveCount(0);
 });
 
-test("a change in Google reaches the open page, and a withdrawn access asks again", async ({ page, context, google }) => {
+test("a change in Google reaches the open page, and a withdrawn access asks again", { tag: RUN_ONCE }, async ({ page, context, google }) => {
   const training = timed("Fotboll", 1, "18:00", "19:00");
   google.events = [training];
   const me = await logIn(context, "anna", "adult");

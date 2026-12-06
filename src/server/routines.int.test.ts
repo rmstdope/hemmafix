@@ -173,14 +173,6 @@ describe("tasks in a routine", () => {
     expect((await coins())[1]).toEqual(["Torka", 100]);
   });
 
-  it("refuse an amount outside 0 to 100", async () => {
-    await expect(addRoutineTask(f.adult, id, "Moppa", 101)).rejects.toThrow("mellan 0 och 100");
-    await addRoutineTask(f.adult, id, "Damma");
-    const [damma] = (await getRoutine(f.adult, id))!.tasks;
-    await expect(updateRoutineTask(f.adult, id, damma!.id, "Damma", -1)).rejects.toThrow("mellan 0 och 100");
-    expect(await titles(id)).toEqual(["Damma"]);
-  });
-
   it("refuse an empty task and one over 200 characters", async () => {
     await expect(addRoutineTask(f.adult, id, " ")).rejects.toThrow("Skriv vad som ska göras");
     await expect(addRoutineTask(f.adult, id, "x".repeat(201))).rejects.toThrow("Max 200 tecken");

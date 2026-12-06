@@ -25,7 +25,7 @@ async function openButik(page: Page) {
 const tile = (page: Page, name: string | RegExp) => page.getByRole("button", { name });
 const sheet = (page: Page) => page.getByRole("dialog");
 
-test("the three rows show every look with its price, the defaults in use", async ({ page, context }) => {
+test("the three rows show every look with its price, the defaults in use", { tag: RUN_ONCE }, async ({ page, context }) => {
   const bo = await logIn(context, "bo", "child");
   await grant(bo.id, 500);
   await openButik(page);
@@ -38,7 +38,7 @@ test("the three rows show every look with its price, the defaults in use", async
   }
 });
 
-test("pressing an unowned look previews it, buying uses it at once and takes the coins", async ({ page, context }) => {
+test("pressing an unowned look previews it, buying uses it at once and takes the coins", { tag: RUN_ONCE }, async ({ page, context }) => {
   const bo = await logIn(context, "bo", "child");
   await grant(bo.id, 200);
   await openButik(page);
@@ -53,7 +53,7 @@ test("pressing an unowned look previews it, buying uses it at once and takes the
   await expect(page.locator('[data-frame="gron"]:visible').first()).toBeVisible();
 });
 
-test("an owned look switches for free, back and forth, the same on another device", async ({ page, context, browser }) => {
+test("an owned look switches for free, back and forth, the same on another device", { tag: RUN_ONCE }, async ({ page, context, browser }) => {
   const bo = await logIn(context, "bo", "child");
   await grant(bo.id, 150);
   await openButik(page);
@@ -77,7 +77,7 @@ test("an owned look switches for free, back and forth, the same on another devic
   await other.close();
 });
 
-test("a look you cannot afford still opens, with a disabled buy button and what is missing", async ({ page, context }) => {
+test("a look you cannot afford still opens, with a disabled buy button and what is missing", { tag: RUN_ONCE }, async ({ page, context }) => {
   const bo = await logIn(context, "bo", "child");
   await grant(bo.id, 70);
   await openButik(page);
@@ -90,7 +90,7 @@ test("a look you cannot afford still opens, with a disabled buy button and what 
   await expect(pill(page)).toHaveText("70");
 });
 
-test("coins spent elsewhere meanwhile are caught when you press Köp", async ({ page, context }) => {
+test("coins spent elsewhere meanwhile are caught when you press Köp", { tag: RUN_ONCE }, async ({ page, context }) => {
   const bo = await logIn(context, "bo", "child");
   await grant(bo.id, 150);
   await openButik(page);
@@ -126,7 +126,7 @@ test("a theme changes only the buyer's colours, and a coin look only the buyer's
   await other.close();
 });
 
-test("a frame bought by a child shows on their picture in an adult's member list", async ({ page, context, browser }) => {
+test("a frame bought by a child shows on their picture in an adult's member list", { tag: RUN_ONCE }, async ({ page, context, browser }) => {
   const bo = await logIn(context, "bo", "child");
   await grant(bo.id, 150);
   await openButik(page);
@@ -156,7 +156,7 @@ test("on a 300px phone the rows scroll sideways and the sheet fits", { tag: RUN_
   expect(box.x + box.width).toBeLessThanOrEqual(300);
 });
 
-test("under a bought theme every theme tile keeps its own colour, and the lit day tab takes the theme", async ({ page, context }) => {
+test("under a bought theme every theme tile keeps its own colour, and the lit day tab takes the theme", { tag: RUN_ONCE }, async ({ page, context }) => {
   const bo = await logIn(context, "bo", "child");
   await grant(bo.id, 200);
   await openButik(page);
