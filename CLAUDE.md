@@ -82,7 +82,10 @@ migration must therefore work with the **previous** release's code as well:
   snapshot. CI fails when the schema and the migrations disagree.
 - Add columns as nullable or with a default (or a trigger that fills them, like `room_default_floor`
   in `0004`). Drop or reshape a column only in a later release, once no code reads it.
-- Cover the compatibility in `src/db/migrations.int.test.ts`.
+- Cover the compatibility in `src/db/migrations.int.test.ts`. That file tests only the newest
+  migration (all of them, when one pull request adds several): the pull request that adds the next
+  one deletes the earlier tests, those of reshaped data included, once their migrations are live in
+  production (`/release.json`).
 - Destructive changes are planned maintenance with a database dump first, never an ordinary bead.
 
 ## Testing

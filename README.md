@@ -163,8 +163,10 @@ kolumner som nullable eller med default (eller med en trigger som fyller i dem, 
 `room_default_floor` gjorde i `0004`), och ta bort eller gör om kolumner först i en senare
 release när ingen kod längre använder dem. Ett sådant hjälpmedel kan tas bort när produktion
 kör releasen som införde det, för då är det den en tillbakarullning hamnar på (`0005` tog
-bort triggern). Testa det i `src/db/migrations.int.test.ts`. Destruktiva ändringar är
-planerat underhåll med en databasdump först, inte en vanlig release.
+bort triggern). Testa det i `src/db/migrations.int.test.ts`. Där testas bara den senaste migreringen (alla,
+om en pull request lägger till flera): den pull request som lägger till nästa tar bort de
+tidigare testerna, även de för omformad data, när deras migreringar körs i produktion.
+Destruktiva ändringar är planerat underhåll med en databasdump först, inte en vanlig release.
 
 ## Skript
 
