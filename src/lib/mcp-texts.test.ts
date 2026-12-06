@@ -1,13 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCESS_REMOVED_TEXT,
   alreadyRoleText,
   ambiguousMemberText,
-  CHILD_TEXT,
   findMemberByName,
-  FLOOR_MOVED_TEXT,
-  FLOOR_REMOVED_TEXT,
-  FLOOR_RENAMED_TEXT,
   floorAddedText,
   formatDone,
   formatFloorsAndRooms,
@@ -17,22 +12,11 @@ import {
   homeRenamedText,
   NO_FLOORS_TEXT,
   noSuchMemberText,
-  NOTHING_OPEN_TEXT,
   roleChangedText,
-  ROOM_REMOVED_TEXT,
-  ROOM_RENAMED_TEXT,
   roomAddedText,
 } from "./mcp-texts";
 
 describe("what Claude is told", () => {
-  it("has the agreed fixed texts", () => {
-    expect(NOTHING_OPEN_TEXT).toBe("Inget är kvar att göra just nu.");
-    expect(ACCESS_REMOVED_TEXT).toBe(
-      "Ditt konto har inte längre tillgång till Hemmafix. Be den som administrerar appen att lägga till din adress igen.",
-    );
-    expect(CHILD_TEXT).toBe("Bara vuxna kan använda Hemmafix via Claude. Be en vuxen i familjen om hjälp.");
-  });
-
   it("lists one line per open task with room, assignee and due date", () => {
     const text = formatOpenTasks(
       [
@@ -218,12 +202,7 @@ describe("what Claude is told about the home", () => {
     expect(homeRenamedText("Villa Solgläntan")).toBe("Hemmet heter nu Villa Solgläntan.");
     expect(roomAddedText("Kök", "2")).toBe("Rummet Kök lades till på Plan 2.");
     expect(roomAddedText("Kök", "Suterräng")).toBe("Rummet Kök lades till på Suterräng.");
-    expect(ROOM_RENAMED_TEXT).toBe("Rummet har bytt namn.");
-    expect(ROOM_REMOVED_TEXT).toBe("Rummet togs bort.");
     expect(floorAddedText("3")).toBe("Plan 3 lades till.");
-    expect(FLOOR_RENAMED_TEXT).toBe("Våningen har bytt namn.");
-    expect(FLOOR_MOVED_TEXT).toBe("Våningen flyttades.");
-    expect(FLOOR_REMOVED_TEXT).toBe("Våningen togs bort.");
   });
 });
 

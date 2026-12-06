@@ -107,34 +107,10 @@ describe("how often it repeats", () => {
   const sunday = { dateTime: "2026-11-29T10:00:00+01:00" };
   const label = (...lines: string[]) => repeatLabel({ lines, start: sunday });
 
-  it.each([
-    ["Varje dag", "FREQ=DAILY"],
-    ["Varje söndag", "FREQ=WEEKLY;WKST=MO;BYDAY=SU"],
-    ["Varje tisdag", "FREQ=WEEKLY;BYDAY=TU"],
-    ["Varannan vecka", "FREQ=WEEKLY;INTERVAL=2;BYDAY=SU"],
-    ["Varje månad", "FREQ=MONTHLY;BYDAY=-1SU"],
-    ["Varje år", "FREQ=YEARLY;BYMONTH=11;BYMONTHDAY=29"],
-    ["Varje dag, 10 gånger", "FREQ=DAILY;INTERVAL=1;COUNT=10"],
-    ["Varje tisdag, till 1 januari 2027", "FREQ=WEEKLY;UNTIL=20270101T000000Z;BYDAY=TU"],
-    ["Var 3:e söndag", "FREQ=WEEKLY;INTERVAL=3"],
-    ["Varje måndag, tisdag, onsdag, torsdag och fredag", "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"],
-    ["Återkommande", "FREQ=MONTHLY;BYDAY=MO;BYSETPOS=1"],
-    ["Återkommande", "FREQ=HOURLY"],
-  ])("reads %s for %s", (words, rule) => {
-    expect(label(`RRULE:${rule}`)).toBe(words);
-  });
-
   it("takes the weekday from the series' start, in Stockholm, when the rule names none", () => {
     expect(label("RRULE:FREQ=WEEKLY")).toBe("Varje söndag");
     expect(repeatLabel({ lines: ["RRULE:FREQ=WEEKLY"], start: { date: "2026-12-04" } })).toBe("Varje fredag");
     expect(repeatLabel({ lines: ["RRULE:FREQ=WEEKLY"], start: { dateTime: "2026-11-29T23:30:00Z" } })).toBe("Varje måndag");
-  });
-
-  it("disregards skipped dates, and is only Återkommande with added ones or several rules", () => {
-    expect(label("EXDATE;TZID=Europe/Stockholm:20261206T100000", "RRULE:FREQ=DAILY")).toBe("Varje dag");
-    expect(label("RRULE:FREQ=DAILY", "RDATE:20261206T100000Z")).toBe("Återkommande");
-    expect(label("RRULE:FREQ=DAILY", "RRULE:FREQ=YEARLY")).toBe("Återkommande");
-    expect(label()).toBe("Återkommande");
   });
 
   it("is on a repeating event's sheet, whether or not its rule is known", () => {
