@@ -19,7 +19,8 @@ const useTopArea = () => useSyncExternalStore(subscribeNoticeAreas, topNoticeAre
 export function PageNotices() {
   if (useTopArea() !== null) return null;
   /* At the bottom, as the agreed mockups draw notices: at the top they covered the field they were about.
-     On a phone a notice spans the width, so it sits above the round + (--notice-over-add) rather than over it, where the + could not be tapped until it faded. */
+     On a phone a notice spans the width, so it sits above the round + (--notice-over-add) rather
+     than over it, where the + could not be tapped until it faded. */
   return (
     <Toaster
       position="bottom-center"
