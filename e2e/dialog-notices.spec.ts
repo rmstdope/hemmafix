@@ -28,6 +28,10 @@ async function expectAtTop(page: Page, message: string) {
 const refuseSaves = (page: Page, url: string) =>
   page.route(url, (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
 
+// A keyboard user keeps their place: a button that is disabled while saving drops focus to <body>.
+const expectFocusInside = (dialog: Locator) =>
+  expect.poll(() => dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+
 async function newList(page: Page) {
   await page.goto("/listor");
   await page.getByRole("button", { name: "Ny lista" }).click();
@@ -50,8 +54,7 @@ test("a failed Ny lista says so at the top, and the message goes with the closed
   await dialog.getByRole("button", { name: "Skapa" }).click();
   await expectAtTop(page, FAILED);
   await expect(dialog.getByRole("textbox", { name: "Namn" })).toHaveValue("Inköp");
-  // A keyboard user keeps their place: a button that is disabled while saving drops focus to <body>.
-  await expect.poll(() => dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+  await expectFocusInside(dialog);
 
   // Long enough to have been read over the sheet, far shorter than a notice stays.
   // A real wait: the rule is about time passed, and a faked clock would drive sonner's timers too.
@@ -72,8 +75,21 @@ test("a failed Byt namn says so above the window", async ({ page, context }) => 
   await rename.getByRole("button", { name: "Spara" }).click();
   await expectAtTop(page, FAILED);
   await expect(rename.getByRole("textbox", { name: "Namn" })).toHaveValue("Matinköp");
-  // A keyboard user keeps their place: a button that is disabled while saving drops focus to <body>.
-  await expect.poll(() => rename.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+  await expectFocusInside(rename);
+});
+
+test("a failed Ta bort lista says so above the window and leaves it open", async ({ page, context }) => {
+  await logIn(context, "anna", "adult");
+  await onAList(page);
+  await page.getByRole("button", { name: "Mer för Inköp" }).click();
+  await page.getByRole("menuitem", { name: "Ta bort lista" }).click();
+  const remove = page.getByRole("dialog", { name: "Ta bort Inköp?" });
+  await refuseSaves(page, "**/listor/**");
+  await remove.getByRole("button", { name: "Ta bort", exact: true }).click();
+  await expectAtTop(page, FAILED);
+  await expect(remove).toBeVisible();
+  await expectFocusInside(remove);
+  await expect(remove.getByRole("button", { name: "Ta bort", exact: true })).not.toHaveAttribute("aria-disabled", "true");
 });
 
 test("a refused list sharing says why above the sheet", async ({ page, context }) => {
@@ -88,6 +104,8 @@ test("a refused list sharing says why above the sheet", async ({ page, context }
   await db.delete(list).where(eq(list.name, "Inköp"));
   await sheet.getByRole("button", { name: "Spara" }).click();
   await expectAtTop(page, "Listan finns inte längre.");
+  await expect(sheet).toBeVisible();
+  await expectFocusInside(sheet);
 });
 
 test("a reward form's refusal says why above the sheet", async ({ page, context }) => {

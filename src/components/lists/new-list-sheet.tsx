@@ -3,6 +3,7 @@
 import { useRef, useState, useTransition, type RefObject } from "react";
 import { Sheet } from "@/components/sheet";
 import type { ListSharing } from "@/lib/lists";
+import { SaveFooter } from "./save-footer";
 import { SharingPicker, type ShareChoice } from "./sharing-picker";
 
 /** Ny lista: a sheet (phone) or window (desktop) asking for the name and who sees the list. Enter or Skapa submits; an empty name does nothing. */
@@ -48,11 +49,7 @@ export function NewListSheet({
         <div className="mt-3">
           <SharingPicker value={sharing} onChange={setSharing} choices={choices} />
         </div>
-        <div className="mt-4 flex justify-end">
-          <button type="submit" aria-disabled={pending} className="h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground aria-disabled:opacity-50">
-            Skapa
-          </button>
-        </div>
+        <SaveFooter pending={pending} submitLabel="Skapa" />
       </form>
     </Sheet>
   );
