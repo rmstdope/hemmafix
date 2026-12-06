@@ -3,8 +3,10 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { addDays, todayIso } from "../src/lib/dates";
 import { addedNote } from "../src/lib/event-form";
-import { allowCalendarChange, grantCalendar, logIn } from "./support/family";
+import { standInForConsent } from "./support/consent";
+import { grantCalendar, logIn } from "./support/family";
 import { startGoogle, timed } from "./support/google";
+import { afterNextLook } from "./support/look";
 import { RUN_ONCE } from "./support/tags";
 import { expect, test as base } from "./support/test";
 
@@ -26,8 +28,6 @@ const part = (page: Page, group: "Börjar" | "Slutar", name: "Datum" | "Tid") =>
 const box = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
 const note = (page: Page, text: string) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 const plus = (page: Page) => button(page, "Ny händelse");
-/** A change in Google reaches an open page with the next look, well within this. */
-const LIVE = { timeout: 25_000 };
 
 async function openAsAnna({ page, context }: { page: Page; context: BrowserContext }, { change = true } = {}) {
   const anna = await logIn(context, "anna", "adult");
@@ -37,13 +37,14 @@ async function openAsAnna({ page, context }: { page: Page; context: BrowserConte
 }
 
 test("an event is added from the round +, and every open Kalender shows it", async ({ page, context, google, browser }) => {
-  test.setTimeout(90_000);
   google.events = [timed("Simskola", 1, "10:00", "11:00")];
+  await page.clock.install();
   await openAsAnna({ page, context });
   const other = await browser.newContext();
   const bo = await logIn(other, "bo", "child");
   await grantCalendar(bo.id);
   const theirs = await other.newPage();
+  await theirs.clock.install();
   await theirs.goto(new URL("/kalender", page.url()).href);
   await expect(plus(theirs)).toBeVisible();
 
@@ -105,9 +106,11 @@ test("an event is added from the round +, and every open Kalender shows it", asy
   const made = page.getByRole("main").locator("li", { hasText: "Fika med farmor" });
   await expect(made).toContainText("10:00–11:00");
   await expect(made).toHaveAttribute("data-added", "true");
+  // The outline goes after a few seconds, which the clock is moved past.
+  await page.clock.fastForward(3_000);
   await expect(made).not.toHaveAttribute("data-added");
   expect(google.writes).toMatchObject([{ method: "POST", body: { summary: "Fika med farmor" } }]);
-  await expect(card(theirs, "Fika med farmor")).toBeVisible(LIVE);
+  await afterNextLook(theirs, () => expect(card(theirs, "Fika med farmor")).toBeVisible({ timeout: 1_000 }));
 
   // Its creator can change and remove it at once.
   await card(page, "Fika med farmor").click();
@@ -168,56 +171,19 @@ test("leaving a filled-in form asks first, and a failure keeps it", async ({ pag
   expect(google.writes).toEqual([]);
 });
 
-/** Google's page stands in for itself: the person declines or agrees. */
-async function standInForConsent(page: Page, userId: string) {
-  const origin = new URL(page.url()).origin;
-  const consent = { agree: false };
-  let back = { callbackURL: "", errorCallbackURL: "" };
-  page.on("request", (request) => {
-    if (request.url().endsWith("/api/auth/link-social")) back = request.postDataJSON() as typeof back;
-  });
-  await page.route("https://accounts.google.com/**", async (route) => {
-    if (consent.agree) await allowCalendarChange(userId);
-    const to = new URL(consent.agree ? back.callbackURL : `${back.errorCallbackURL}?error=access_denied`, origin);
-    await route.fulfill({ contentType: "text/html", body: `<script>location.replace(${JSON.stringify(to.href)})</script>` });
-  });
-  return consent;
-}
-
-test("someone who only reads is asked when pressing +", async ({ page, context, google }) => {
+// The round trip itself is walked in calendar-change.spec.ts; only what opens after agreeing differs.
+test("after agreeing, + opens a new event", async ({ page, context, google }) => {
   google.events = [timed("Simskola", 1, "10:00", "11:00")];
   const anna = await openAsAnna({ page, context }, { change: false });
-  await expect(page.getByRole("heading", { name: "Lägg till och ändra händelser här" })).toBeVisible();
   const consent = await standInForConsent(page, anna.id);
-
-  await plus(page).click();
-  const asked = box(page, "Ge Hemmafix rätt att ändra");
-  await expect(asked).toContainText(
-    "För att lägga till, ändra eller ta bort händelser behöver Hemmafix få ändra i familjekalendern. Du godkänner det hos Google.",
-  );
-  await expect(button(page, "Avbryt")).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(plus(page)).toBeFocused();
-
-  await plus(page).click();
-  await button(page, "Fortsätt till Google").click();
-  await page.waitForURL(/\/kalender\?error/);
-  await expect(card(page, "Simskola")).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-
   consent.agree = true;
+
   await plus(page).click();
   await button(page, "Fortsätt till Google").click();
   await expect(form(page)).toBeVisible();
   await expect(field(page, "Titel")).toHaveValue("");
   await expect(field(page, "Titel")).toBeFocused();
   await expect(page).toHaveURL(/\/kalender$/);
-
-  // A reload shows the list, with no sheet open.
-  await page.reload();
-  await expect(card(page, "Simskola")).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("a right withdrawn while filling in is asked for again, keeping what was typed", async ({ page, context, google }) => {

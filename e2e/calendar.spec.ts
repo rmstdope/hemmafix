@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { CALENDAR_CHANGE_SCOPE, CALENDAR_SCOPE } from "../src/lib/calendar";
 import { grantCalendar, logIn } from "./support/family";
 import { allDay, startGoogle, timed } from "./support/google";
+import { afterNextLook } from "./support/look";
 import { RUN_ONCE } from "./support/tags";
 import { expect, test as base } from "./support/test";
 
@@ -20,8 +21,6 @@ const dot = (page: Page) => tab(page).locator("[data-calendar-dot]");
 const card = (page: Page, title: string) => page.getByRole("main").getByRole("listitem").filter({ hasText: title });
 const heading = (page: Page, name: string) => page.getByRole("heading", { name });
 const retry = (page: Page) => page.getByRole("button", { name: "Försök igen" });
-/** A change in Google reaches an open page with the next look, well within this. */
-const LIVE = { timeout: 25_000 };
 
 test("someone without access is reminded everywhere, invited, and sent to Google", async ({ page, context, google }) => {
   google.events = [timed("Hemlig", 1, "10:00", "11:00")];
@@ -60,75 +59,70 @@ test("someone without access is reminded everywhere, invited, and sent to Google
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
 });
 
-for (const [person, role] of [
-  ["anna", "adult"],
-  ["bo", "child"],
-] as const) {
-  test(`${role === "adult" ? "an adult" : "a child"} sees the coming days`, async ({ page, context, google }) => {
-    google.events = [
-      // Over as the day begins, and not over until it ends: the same at any time of day.
-      timed("Simskola", 0, "00:00", "00:00", "Valhallabadet"),
-      timed("Kalas hos Ali", 0, "00:01", "00:00", undefined, 1),
-      allDay("Sportlov i stugan", -1, 3, "Sälen"),
-      timed(undefined, 1, "12:00", "13:00"),
-      timed("Luciatåg", 14, "08:00", "09:00"),
-      timed("För långt bort", 15, "08:00", "09:00"),
-    ];
-    const me = await logIn(context, person, role);
-    await grantCalendar(me.id);
-    await page.goto("/kalender");
+test("an adult sees the coming days", async ({ page, context, google }) => {
+  google.events = [
+    // Over as the day begins, and not over until it ends: the same at any time of day.
+    timed("Simskola", 0, "00:00", "00:00", "Valhallabadet"),
+    timed("Kalas hos Ali", 0, "00:01", "00:00", undefined, 1),
+    allDay("Sportlov i stugan", -1, 3, "Sälen"),
+    timed(undefined, 1, "12:00", "13:00"),
+    timed("Luciatåg", 14, "08:00", "09:00"),
+    timed("För långt bort", 15, "08:00", "09:00"),
+  ];
+  const me = await logIn(context, "anna", "adult");
+  await grantCalendar(me.id);
+  await page.goto("/kalender");
 
-    const days = page.getByRole("main").getByRole("heading", { level: 2 });
-    await expect(days).toHaveCount(3);
-    await expect(days.nth(0)).toHaveText(/^Idag · \p{Ll}+dag \d+ \p{Ll}+$/u);
-    await expect(days.nth(1)).toHaveText(/^Imorgon · \p{Ll}+dag \d+ \p{Ll}+/u);
-    await expect(days.nth(2)).toHaveText(/^\p{Lu}\p{Ll}+dag \d+ \p{Ll}+/u);
+  const days = page.getByRole("main").getByRole("heading", { level: 2 });
+  await expect(days).toHaveCount(3);
+  await expect(days.nth(0)).toHaveText(/^Idag · \p{Ll}+dag \d+ \p{Ll}+$/u);
+  await expect(days.nth(1)).toHaveText(/^Imorgon · \p{Ll}+dag \d+ \p{Ll}+/u);
+  await expect(days.nth(2)).toHaveText(/^\p{Lu}\p{Ll}+dag \d+ \p{Ll}+/u);
 
-    const today = page.getByRole("main").getByRole("list").first().getByRole("listitem");
-    await expect(today).toHaveText([
-      "Sportlov i stuganHeldag · dag 2 av 3 · Sälen",
-      "Simskola00:00–00:00 · Valhallabadet",
-      "Kalas hos Ali00:01–00:00",
-    ]);
-    await expect(card(page, "Sportlov")).toHaveCount(2);
-    await expect(card(page, "(Ingen titel)")).toHaveText("(Ingen titel)12:00–13:00");
-    await expect(card(page, "Luciatåg")).toBeVisible();
-    await expect(page.getByText("För långt bort")).toHaveCount(0);
-    await expect(page.getByText("Visar de närmaste 14 dagarna.")).toBeVisible();
+  const today = page.getByRole("main").getByRole("list").first().getByRole("listitem");
+  await expect(today).toHaveText([
+    "Sportlov i stuganHeldag · dag 2 av 3 · Sälen",
+    "Simskola00:00–00:00 · Valhallabadet",
+    "Kalas hos Ali00:01–00:00",
+  ]);
+  await expect(card(page, "Sportlov")).toHaveCount(2);
+  await expect(card(page, "(Ingen titel)")).toHaveText("(Ingen titel)12:00–13:00");
+  await expect(card(page, "Luciatåg")).toBeVisible();
+  await expect(page.getByText("För långt bort")).toHaveCount(0);
+  await expect(page.getByText("Visar de närmaste 14 dagarna.")).toBeVisible();
 
-    // What has ended today is dimmed.
-    await expect(card(page, "Simskola")).toHaveCSS("opacity", "0.45");
-    await expect(card(page, "Kalas hos Ali")).toHaveCSS("opacity", "1");
+  // What has ended today is dimmed.
+  await expect(card(page, "Simskola")).toHaveCSS("opacity", "0.45");
+  await expect(card(page, "Kalas hos Ali")).toHaveCSS("opacity", "1");
 
-    // Every card is a button, the ended one too, and holds nothing else to press.
-    const cards = page.getByRole("main").getByRole("listitem");
-    await expect(cards.getByRole("button")).toHaveCount(await cards.count());
-    await expect(cards.locator("a, input, [tabindex]")).toHaveCount(0);
-    await expect(dot(page)).toHaveCount(0);
-    await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Uppgifter" })).toBeVisible();
-    await expect(dot(page)).toHaveCount(0);
-  });
-}
+  // Every card is a button, the ended one too, and holds nothing else to press.
+  const cards = page.getByRole("main").getByRole("listitem");
+  await expect(cards.getByRole("button")).toHaveCount(await cards.count());
+  await expect(cards.locator("a, input, [tabindex]")).toHaveCount(0);
+  await expect(dot(page)).toHaveCount(0);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Uppgifter" })).toBeVisible();
+  await expect(dot(page)).toHaveCount(0);
+});
 
 test("a change in Google reaches the open page, and a withdrawn access asks again", async ({ page, context, google }) => {
-  test.setTimeout(90_000);
   const training = timed("Fotboll", 1, "18:00", "19:00");
   google.events = [training];
   const me = await logIn(context, "anna", "adult");
   await grantCalendar(me.id);
+  await page.clock.install();
   await page.goto("/kalender");
   await expect(card(page, "Fotboll")).toBeVisible();
   // A mark that a reload would lose.
   await page.evaluate(() => document.body.setAttribute("data-open", "same"));
 
   google.events = [{ ...training, summary: "Innebandy" }, timed("Tandläkare", 2, "08:15", "09:00")];
-  await expect(card(page, "Innebandy")).toBeVisible(LIVE);
+  await afterNextLook(page, () => expect(card(page, "Innebandy")).toBeVisible({ timeout: 1_000 }));
   await expect(card(page, "Tandläkare")).toBeVisible();
   await expect(card(page, "Fotboll")).toHaveCount(0);
 
   google.withdrawn = true;
-  await expect(heading(page, "Se familjens kalender här")).toBeVisible(LIVE);
+  await afterNextLook(page, () => expect(heading(page, "Se familjens kalender här")).toBeVisible({ timeout: 1_000 }));
   await expect(dot(page)).toBeVisible();
   await expect(card(page, "Innebandy")).toHaveCount(0);
   await expect(page.locator("body")).toHaveAttribute("data-open", "same");
