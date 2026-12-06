@@ -94,3 +94,24 @@ test("a room chosen in Ny uppgift and removed elsewhere meanwhile has to be chos
   const [added] = await db.select({ roomId: chore.roomId }).from(chore);
   expect(added!.roomId).toBe(rooms["Badrum"]!.id);
 });
+
+test("Lägg till without a room or a title is refused in Swedish by the app, not by the browser", async ({ page, context }) => {
+  await logIn(context, "anna", "adult");
+  await seedRooms("Kök");
+  const form = await openForm(page);
+  const add = form.getByRole("button", { name: "Lägg till" });
+
+  // No room: a browser bubble would stop the submit before the server answers.
+  await form.getByRole("textbox", { name: "Titel" }).fill("Torka bordet");
+  await add.click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Välj ett rum" })).toBeVisible();
+
+  // No title.
+  await form.getByRole("textbox", { name: "Titel" }).fill("");
+  await form.getByRole("combobox", { name: "Rum" }).selectOption({ label: "Kök" });
+  await add.click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Skriv vad som ska göras" })).toBeVisible();
+
+  await expect(form).toBeVisible();
+  expect(await db.select({ id: chore.id }).from(chore)).toHaveLength(0);
+});

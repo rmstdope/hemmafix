@@ -75,7 +75,6 @@ export function EditChoreForm({
           defaultValue={task.title}
           aria-label="Titel"
           autoComplete="off"
-          required
           maxLength={200}
           className="h-11 text-base md:text-sm"
         />

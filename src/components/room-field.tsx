@@ -19,7 +19,8 @@ export function RoomField({
 }) {
   // The chosen room may be removed while the form is open, and the live refresh then takes its
   // option away. Left to itself the browser would fall back to the first room; it has to be chosen
-  // again instead, and "Välj rum" is required.
+  // again instead. No `required`: the browser's refusal is in its own language, so the server
+  // answers "Välj ett rum" instead.
   const shownRoomId = rooms.some((r) => r.id === roomId) ? roomId : "";
 
   return (
@@ -30,7 +31,6 @@ export function RoomField({
         aria-label="Rum"
         value={shownRoomId}
         onChange={(e) => onChange(e.target.value)}
-        required
         className={fieldClass}
       >
         <option value="" disabled>
