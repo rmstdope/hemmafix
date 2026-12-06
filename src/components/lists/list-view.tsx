@@ -319,6 +319,8 @@ export function ListView({
           onClose={closeDialog}
           onConfirm={async () => {
             if (!(await attempt(() => deleteList(list.id)))) return false;
+            // Closed first: the way to Listor can take long enough for the notice to go with it.
+            closeDialog();
             toast(`${list.name} är borttagen`);
             router.push("/listor");
             return true;

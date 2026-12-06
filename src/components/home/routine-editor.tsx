@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { DialogNotices } from "@/components/notices";
 import {
   addRoutineTask,
   deleteRoutine,
@@ -345,6 +346,7 @@ function RemoveRoutine({ routine }: { routine: Routine }) {
                 Avbryt
               </button>
             </div>
+            <DialogNotices />
           </div>
         )}
       </dialog>

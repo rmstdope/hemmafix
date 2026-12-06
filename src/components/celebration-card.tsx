@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { DialogNotices } from "./notices";
 import { Confetti } from "./confetti";
 
 /**
@@ -80,6 +81,7 @@ export function CelebrationCard({
           Fortsätt
         </button>
       </div>
+      <DialogNotices />
     </dialog>
   );
 }

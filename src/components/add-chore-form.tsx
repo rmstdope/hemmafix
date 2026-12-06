@@ -21,9 +21,6 @@ import { NumberField } from "./number-field";
 import { RoomField } from "./room-field";
 import { WaitField } from "./wait-field";
 
-/** The notice area inside the add sheet: the page's own is drawn behind the open dialog. */
-export const ADD_CHORE_NOTES = "add-chore-sheet";
-
 type Option = { id: string; name: string };
 type Room = Option & { floorId: string };
 type RoutineOption = Option & { tasks: { title: string; coins: number }[] };
@@ -94,7 +91,7 @@ export function AddChoreForm({
       toast.success(isRoutine ? routineAddedNotice(result.count ?? 0) : "Uppgiften är tillagd");
       onClose();
     } else if (result.error) {
-      toast.error(result.error, { toasterId: ADD_CHORE_NOTES });
+      toast.error(result.error);
     }
     return result;
   }, { ok: false });
