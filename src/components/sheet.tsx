@@ -3,6 +3,7 @@
 import { Plus, X } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode, type RefObject, type TouchEvent } from "react";
 import { closeOnEscape } from "./modal";
+import { DialogNotices } from "./notices";
 
 /** How far the sheet's top has to be dragged down to close it. */
 const SWIPE_CLOSE_PX = 80;
@@ -138,6 +139,7 @@ export function Sheet({
         </div>
         {children}
       </div>
+      <DialogNotices />
     </dialog>
   );
 }

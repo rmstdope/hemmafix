@@ -59,9 +59,6 @@ describe("createChoreInput", () => {
     expect(parse({ title: "  ", roomId: ROOM, kind: "recurring", interval: "1", unit: "day" }).success).toBe(false);
     expect(parse({ title: "x", roomId: "", kind: "recurring", interval: "1", unit: "day" }).success).toBe(false);
     expect(parse({ title: "x", roomId: ROOM, kind: "recurring", unit: "day" }).success).toBe(false);
-    expect(parse({ title: "x", roomId: ROOM, kind: "recurring", interval: "0", unit: "day" }).success).toBe(false);
-    expect(parse({ title: "x", roomId: ROOM, kind: "recurring", interval: "1.5", unit: "day" }).success).toBe(false);
-    expect(parse({ title: "x", roomId: ROOM, kind: "recurring", interval: "366", unit: "day" }).success).toBe(false);
     expect(parse({ title: "x", roomId: ROOM, kind: "recurring", interval: "1", unit: "year" }).success).toBe(false);
   });
 
@@ -219,11 +216,21 @@ describe("a bonus chore", () => {
     });
   });
 
-  it("checks the number as for how often a task recurs", () => {
-    for (const waitInterval of ["", "0", "366", "1.5"]) {
-      expect(createChoreInput.safeParse({ ...input, waitInterval }).success).toBe(false);
-      expect(editChoreInput.safeParse({ ...input, waitInterval }).success).toBe(false);
+  it.each([
+    ["0", "Minst 1"],
+    ["366", "Högst 365"],
+    ["1.5", "Ange ett heltal"],
+  ])("refuses %s, for how often and for the wait, saying %s", (number, message) => {
+    const recurring = { title: "Diska", roomId, kind: "recurring", interval: number, unit: "week" };
+    for (const fields of [{ ...input, waitInterval: number }, recurring]) {
+      for (const schema of [createChoreInput, editChoreInput]) {
+        expect(schema.safeParse(fields).error?.issues[0]?.message).toBe(message);
+      }
     }
+    expect(addRoutineInput.safeParse({ ...recurring, routineId: roomId }).error?.issues[0]?.message).toBe(message);
+  });
+
+  it("takes a wait of 365, and none counted in weeks", () => {
     expect(createChoreInput.safeParse({ ...input, waitInterval: "365" }).success).toBe(true);
     expect(createChoreInput.safeParse({ ...input, waitUnit: "week" }).success).toBe(false);
   });

@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { SKY_HINT_SCRIPT } from "@/components/sky/hint";
-import { Toaster } from "@/components/ui/sonner";
+import { PageNotices } from "@/components/notices";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-sans", subsets: ["latin"] });
@@ -34,14 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col bg-background text-foreground">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           {children}
-          {/* At the bottom, as the agreed mockups draw notices: at the top they covered the field they were about.
-              On a phone a notice spans the width, so it sits above the round + (--notice-over-add) rather
-              than over it, where the + could not be tapped until it faded. */}
-          <Toaster
-            position="bottom-center"
-            offset={{ bottom: "calc(var(--parts-bar-h) + env(safe-area-inset-bottom) + 1.5rem)" }}
-            mobileOffset={{ bottom: "calc(var(--parts-bar-h) + env(safe-area-inset-bottom) + var(--notice-over-add))" }}
-          />
+          <PageNotices />
         </ThemeProvider>
       </body>
     </html>
