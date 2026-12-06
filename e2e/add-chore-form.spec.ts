@@ -115,7 +115,7 @@ test("Lägg till without a room or a title is refused in Swedish by the app, not
 
 test("a save that never reaches the server keeps Ny uppgift and what was typed, and says so", async ({ page, context }) => {
   await logIn(context, "anna", "adult");
-  await seedRooms("Badrum", "Kök");
+  const rooms = await seedRooms("Badrum", "Kök");
   const form = await openForm(page);
   await form.getByRole("textbox", { name: "Titel" }).fill("Torka bänken");
   await form.getByRole("combobox", { name: "Rum" }).selectOption({ label: "Kök" });
@@ -127,5 +127,6 @@ test("a save that never reaches the server keeps Ny uppgift and what was typed, 
   await expect(page.getByText("Det gick inte att spara. Försök igen.")).toBeVisible();
   await expect(form).toBeVisible();
   await expect(form.getByRole("textbox", { name: "Titel" })).toHaveValue("Torka bänken");
+  await expect(form.getByRole("combobox", { name: "Rum" })).toHaveValue(rooms["Kök"]!.id);
   await expect(form.getByRole("button", { name: "Lägg till" })).toBeEnabled();
 });
