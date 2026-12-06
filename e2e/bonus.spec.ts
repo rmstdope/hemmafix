@@ -131,7 +131,9 @@ test("doing a bonus chore leaves it waiting for everyone until it is undone", as
   await addBonus(page, "Plocka ur diskmaskinen");
   await addBonus(page, "Bära ut soporna");
   const titles = (p: Page) => group(p).getByRole("listitem").locator("p.font-medium");
+  const pill = child.getByRole("button", { name: /mynt$/ });
   await child.goto("/");
+  await expect(pill).toHaveAccessibleName("0 mynt");
   await expect(titles(child)).toHaveText(["Plocka ur diskmaskinen", "Bära ut soporna"]);
 
   const mine = row(child, "Plocka ur diskmaskinen");
@@ -141,6 +143,9 @@ test("doing a bonus chore leaves it waiting for everyone until it is undone", as
   await expect(titles(child)).toHaveText(["Bära ut soporna", "Plocka ur diskmaskinen"]);
   await expect(mine.getByRole("button", { name: "Plocka ur diskmaskinen: ångra klar" })).toBeVisible();
   await expect(child.getByText(/Klart senaste veckan/)).toHaveCount(0);
+  // Read anew: the pill counts a tick up before the server has said what it gave.
+  await child.reload();
+  await expect(pill).toHaveAccessibleName("10 mynt");
 
   // The adult sees it at once, without a reload, and may undo it.
   const hers = row(page, "Plocka ur diskmaskinen");
@@ -190,6 +195,17 @@ test("a bonus chore comes back by itself when its wait ends, and can be done aga
   await tick.click();
   await expect(dishes).toContainText(/Kök · Klar av mig · Igen (kl|imorgon) \d\d:\d\d/);
   await expect(titles).toHaveText(["Bära ut soporna", "Plocka ur diskmaskinen"]);
+
+  // Never late: weeks after both were added and one was done, they wait in Nu with no day to miss.
+  await db.execute(sql`update chore set created_at = created_at - interval '30 days'`);
+  await db.execute(sql`update chore_instance set created_at = created_at - interval '30 days', completed_at = completed_at - interval '30 days'`);
+  await page.reload();
+  const nu = page.getByRole("tabpanel", { name: /^Nu/ });
+  await expect(nu.getByRole("list", { name: "Bonusuppgifter" }).getByRole("listitem")).toHaveText([
+    /Plocka ur diskmaskinen.*Kök · Alla/,
+    /Bära ut soporna.*Kök · Alla/,
+  ]);
+  await expect(group(page).locator(".text-destructive")).toHaveCount(0);
 });
 
 test("a press on the lock just after the wait ended does the chore", async ({ page, context, browser }) => {
