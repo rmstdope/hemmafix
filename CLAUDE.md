@@ -153,8 +153,9 @@ output through `grep`, since that hides failures. No ESLint or TypeScript inline
 
 Every push to `main` builds, smoke-tests and publishes an image, and rmstdope-infra rolls it out to
 hemmafix.rmstdope.eu on its own; a push that changes only `docs/`, `.cerebro/requirements.md` or
-`.cerebro/test-architecture.md` starts no CI run and releases nothing. Any other merge is a production release: the producer merges only a
-reviewed pull request with every check green (*Producer review*).
+`.cerebro/test-architecture.md` starts no CI run and releases nothing. Any other merge is a
+production release: the producer merges only a reviewed pull request with every check green
+(*Producer review*).
 The host registration in `deploy/runtime/` is frozen: changes there (Postgres version, memory limits,
 secret files, environment) need a separate, reviewed re-registration and are never part of an
 ordinary bead. The image must keep the rmstdope-infra contract: port 8080, `/healthz`,
