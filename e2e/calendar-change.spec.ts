@@ -2,8 +2,10 @@
 // right to. Google is the stand-in of e2e/support/google.ts.
 import type { BrowserContext, Page } from "@playwright/test";
 import { addDays, todayIso } from "../src/lib/dates";
-import { allowCalendarChange, grantCalendar, logIn } from "./support/family";
+import { standInForConsent } from "./support/consent";
+import { grantCalendar, logIn } from "./support/family";
 import { startGoogle, timed, type GoogleEvent } from "./support/google";
+import { afterNextLook } from "./support/look";
 import { RUN_ONCE } from "./support/tags";
 import { expect, test as base } from "./support/test";
 
@@ -25,8 +27,6 @@ const part = (page: Page, group: "Börjar" | "Slutar", name: "Datum" | "Tid") =>
 const note = (page: Page, text: string) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 const dot = (page: Page) => page.getByRole("navigation", { name: "Delar" }).locator("[data-calendar-dot]");
 const invitation = (page: Page) => page.getByRole("heading", { name: "Lägg till och ändra händelser här" });
-/** A change in Google reaches an open page with the next look, well within this. */
-const LIVE = { timeout: 25_000 };
 
 /** An event Anna created. */
 const mine = (title = "Simskola", from = "10:00", to = "11:00"): GoogleEvent => ({
@@ -76,84 +76,80 @@ test("only the creator gets ✏️ and 🗑️, between the title and ✕", asyn
   await expect(dot(page)).toHaveCount(0);
 });
 
-for (const [action, then] of [
-  ["Ändra", "form"],
-  ["Ta bort", "box"],
-] as const) {
-  test(`someone who only reads is asked, and ${action} is there on the way back`, async ({ page, context, google }) => {
-    google.events = [mine()];
-    const anna = await openAsAnna({ page, context }, { change: false });
-    await expect(invitation(page)).toBeVisible();
-    await expect(
-      page.getByText(
-        "Ge Hemmafix rätt att ändra i familjekalendern, så kan du lägga till händelser och ändra eller ta bort det du själv har skapat.",
-      ),
-    ).toBeVisible();
-    await expect(button(page, "Ge tillgång med Google")).toBeVisible();
-    await expect(dot(page)).toBeVisible();
-    // The list works underneath.
-    await card(page, "Simskola").click();
+test("someone who only reads is asked, and Ändra is there on the way back", async ({ page, context, google }) => {
+  google.events = [mine()];
+  const anna = await openAsAnna({ page, context }, { change: false });
+  await expect(invitation(page)).toBeVisible();
+  await expect(
+    page.getByText(
+      "Ge Hemmafix rätt att ändra i familjekalendern, så kan du lägga till händelser och ändra eller ta bort det du själv har skapat.",
+    ),
+  ).toBeVisible();
+  await expect(button(page, "Ge tillgång med Google")).toBeVisible();
+  await expect(dot(page)).toBeVisible();
+  // The list works underneath.
+  await card(page, "Simskola").click();
 
-    await button(page, action).click();
-    const asked = box(page, "Ge Hemmafix rätt att ändra");
-    await expect(asked).toContainText(
-      "För att lägga till, ändra eller ta bort händelser behöver Hemmafix få ändra i familjekalendern. Du godkänner det hos Google.",
-    );
-    await expect(button(page, "Avbryt")).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(asked).toHaveCount(0);
-    await expect(button(page, action)).toBeFocused();
-    await expect(sheet(page)).toContainText("Badet");
+  await button(page, "Ändra").click();
+  const asked = box(page, "Ge Hemmafix rätt att ändra");
+  await expect(asked).toContainText(
+    "För att lägga till, ändra eller ta bort händelser behöver Hemmafix få ändra i familjekalendern. Du godkänner det hos Google.",
+  );
+  await expect(button(page, "Avbryt")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(asked).toHaveCount(0);
+  await expect(button(page, "Ändra")).toBeFocused();
+  await expect(sheet(page)).toContainText("Badet");
 
-    // Google's page stands in for itself: first the person declines, then agrees.
-    const origin = new URL(page.url()).origin;
-    let agree = false;
-    let back = { callbackURL: "", errorCallbackURL: "" };
-    page.on("request", (request) => {
-      if (request.url().endsWith("/api/auth/link-social")) back = request.postDataJSON() as typeof back;
-    });
-    await page.route("https://accounts.google.com/**", async (route) => {
-      if (agree) await allowCalendarChange(anna.id);
-      const to = new URL(agree ? back.callbackURL : `${back.errorCallbackURL}&error=access_denied`, origin);
-      await route.fulfill({ contentType: "text/html", body: `<script>location.replace(${JSON.stringify(to.href)})</script>` });
-    });
-    await button(page, action).click();
-    await button(page, "Fortsätt till Google").click();
-    await page.waitForURL(`${origin}/kalender`);
-    await expect(page.getByRole("dialog", { name: "Simskola" })).toBeVisible();
-    await expect(page.getByRole("dialog")).toHaveCount(1);
-    await expect(invitation(page)).toBeVisible();
+  // First the person declines at Google, then agrees.
+  const origin = new URL(page.url()).origin;
+  const consent = await standInForConsent(page, anna.id);
+  await button(page, "Ändra").click();
+  await button(page, "Fortsätt till Google").click();
+  await page.waitForURL(`${origin}/kalender`);
+  await expect(page.getByRole("dialog", { name: "Simskola" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(invitation(page)).toBeVisible();
 
-    agree = true;
-    await button(page, action).click();
-    await button(page, "Fortsätt till Google").click();
-    if (then === "form") {
-      await expect(page.getByRole("dialog", { name: "Ändra händelse" })).toBeVisible();
-      await expect(field(page, "Titel")).toHaveValue("Simskola");
-      await expect(field(page, "Titel")).toBeFocused();
-    } else {
-      await expect(box(page, "Ta bort Simskola?")).toBeVisible();
-      await expect(button(page, "Avbryt")).toBeFocused();
-    }
-    await expect(page).toHaveURL(`${origin}/kalender`);
-    await expect(invitation(page)).toHaveCount(0);
-    await expect(dot(page)).toHaveCount(0);
+  consent.agree = true;
+  await button(page, "Ändra").click();
+  await button(page, "Fortsätt till Google").click();
+  await expect(page.getByRole("dialog", { name: "Ändra händelse" })).toBeVisible();
+  await expect(field(page, "Titel")).toHaveValue("Simskola");
+  await expect(field(page, "Titel")).toBeFocused();
+  await expect(page).toHaveURL(`${origin}/kalender`);
+  await expect(invitation(page)).toHaveCount(0);
+  await expect(dot(page)).toHaveCount(0);
 
-    // A reload shows the list, with no sheet open.
-    await page.reload();
-    await expect(card(page, "Simskola")).toBeVisible();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-  });
-}
+  // A reload shows the list, with no sheet open.
+  await page.reload();
+  await expect(card(page, "Simskola")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+// The rest of the round trip is the one above; only what opens after agreeing differs.
+test("after agreeing, Ta bort comes back to its question", async ({ page, context, google }) => {
+  google.events = [mine()];
+  const anna = await openAsAnna({ page, context }, { change: false });
+  await card(page, "Simskola").click();
+  const consent = await standInForConsent(page, anna.id);
+  consent.agree = true;
+
+  await button(page, "Ta bort").click();
+  await button(page, "Fortsätt till Google").click();
+  await expect(box(page, "Ta bort Simskola?")).toBeVisible();
+  await expect(button(page, "Avbryt")).toBeFocused();
+  await expect(page).toHaveURL(/\/kalender$/);
+});
 
 test("an event is changed in the sheet, and every open Kalender shows it", async ({ page, context, google, browser }) => {
-  test.setTimeout(90_000);
   google.events = [mine()];
   await openAsAnna({ page, context });
   const other = await browser.newContext();
   const bo = await logIn(other, "bo", "child");
   await grantCalendar(bo.id);
   const theirs = await other.newPage();
+  await theirs.clock.install();
   await theirs.goto(new URL("/kalender", page.url()).href);
   await expect(card(theirs, "Simskola")).toBeVisible();
 
@@ -202,7 +198,7 @@ test("an event is changed in the sheet, and every open Kalender shows it", async
   expect(google.writes).toMatchObject([{ method: "PATCH", sendUpdates: "all", body: { summary: "Innebandy" } }]);
   await button(page, "Stäng").click();
   await expect(card(page, "Innebandy")).toContainText("10:00–12:00");
-  await expect(card(theirs, "Innebandy")).toBeVisible(LIVE);
+  await afterNextLook(theirs, () => expect(card(theirs, "Innebandy")).toBeVisible({ timeout: 1_000 }));
   await other.close();
 });
 
