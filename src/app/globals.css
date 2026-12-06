@@ -162,6 +162,21 @@
 }
 
 /*
+ * What floats along the bottom, and the room to clear it, all measured from the top of the bottom
+ * bar (add --parts-bar-h and the safe area where used: the bar is set on body, not here). The round
+ * + (FloatingAdd) stands --add-gap above the bar. On a phone a page notice stands just above the +
+ * (app/layout.tsx). A row scrolled into view with --room-below under it is clear of both
+ * (Kalender's new card).
+ */
+:root {
+  --add-gap: 1rem;
+  --add-size: 3.5rem;
+  --notice-over-add: calc(var(--add-gap) + var(--add-size) + 0.5rem);
+  --notice-room: 5rem;
+  --room-below: calc(var(--notice-over-add) + var(--notice-room));
+}
+
+/*
  * A part's header stays at the top while the page scrolls (components/part-bar.tsx). One frosted
  * layer lies behind it and whatever stays with it; on a computer the strip across the top stays
  * too, where there is such a header.

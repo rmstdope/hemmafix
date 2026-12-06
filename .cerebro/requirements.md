@@ -1,6 +1,6 @@
 # Requirements
 
-Agreed with the navigator 2026-12-05. Each requirement keeps its ID for ever;
+Agreed with the navigator 2026-12-06. Each requirement keeps its ID for ever;
 a dropped one is struck, never renumbered.
 
 ## Access (ACC)
@@ -187,6 +187,7 @@ REL-1  Every merge to main is released as the image that was tested, and it come
 REL-2  A release that does not come up healthy is rolled back to the previous image, so every
        migration also works with the previous release's code.
        Proven by: src/db/migrations.int.test.ts
-REL-3  A merge that changes only files under docs/ starts no release, and its pull request's
-       required checks pass without running.
+REL-3  A merge that changes only files under docs/, .cerebro/requirements.md or
+       .cerebro/test-architecture.md starts no release, and its pull request's required checks
+       pass without running.
        Proven by: test/repo/ci-needed.test.ts, test/repo/ci-workflow.test.ts

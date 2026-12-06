@@ -396,7 +396,7 @@ function Days({
                 key={event.id}
                 data-ended={event.ended || undefined}
                 data-added={event.id === added || undefined}
-                className="scroll-mt-[calc(var(--bar-under,0px)+0.5rem)] scroll-mb-[calc(var(--parts-bar-h)+env(safe-area-inset-bottom)+10rem)] rounded-xl border bg-card wrap-anywhere data-added:ring-3 data-added:ring-primary data-ended:opacity-45"
+                className="scroll-mt-[calc(var(--bar-under,0px)+0.5rem)] scroll-mb-[calc(var(--parts-bar-h)+env(safe-area-inset-bottom)+var(--room-below))] rounded-xl border bg-card wrap-anywhere data-added:ring-3 data-added:ring-primary data-ended:opacity-45"
               >
                 <button
                   type="button"
@@ -412,9 +412,9 @@ function Days({
           </ul>
         </section>
       ))}
-      {/* On a phone this room, with what follows, matches the cards' bottom scroll margin, so the last card
-          can be scrolled clear of the note and the +. */}
-      <p className="on-sky-muted mt-5 text-center text-sm text-muted-foreground max-sm:pb-12">Visar de närmaste 14 dagarna.</p>
+      {/* On a phone the page must reach --room-below under the last card, or it cannot be scrolled clear of
+          the note and the +. Already there: this line with its margin (2.5rem), the + and main's pb-4. */}
+      <p className="on-sky-muted mt-5 text-center text-sm text-muted-foreground max-sm:pb-[calc(var(--room-below)-2.5rem-var(--add-size)-1rem)]">Visar de närmaste 14 dagarna.</p>
     </>
   );
 }
