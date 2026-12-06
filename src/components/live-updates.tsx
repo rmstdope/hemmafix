@@ -3,19 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { todayIso } from "@/lib/dates";
-
-/**
- * Whether the server answers right now. A refresh that cannot reach the server makes Next's router
- * fall back to a full navigation, which replaces the open page (and what is being typed) with the
- * browser's error page, as during a deploy.
- */
-async function serverAnswers() {
-  try {
-    return (await fetch("/healthz", { cache: "no-store" })).ok;
-  } catch {
-    return false;
-  }
-}
+import { serverAnswers } from "./server-answers";
 
 /** How long to wait before reopening an event stream that ended, at first and at most. */
 const RECONNECT_MIN_MS = 5_000;

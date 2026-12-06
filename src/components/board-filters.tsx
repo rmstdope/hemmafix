@@ -1,10 +1,10 @@
 "use client";
 
 import { ListFilter, X } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
-import { activeFilters, boardQuery, parseTab } from "@/lib/board-tabs";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { activeFilters } from "@/lib/board-tabs";
 import { cn } from "@/lib/utils";
+import { useBoardQuery } from "./board-query";
 import { PageHeader } from "./page-header";
 import { useBarSlim } from "./part-bar";
 import { RoomOptions } from "./room-options";
@@ -21,12 +21,7 @@ type Props = {
   rooms: Room[];
   members: Option[];
   currentUserId: string;
-  roomId?: string;
-  floorId?: string;
-  who?: string;
 };
-
-const placeOf = (p: Props) => (p.roomId ? `room:${p.roomId}` : p.floorId ? `floor:${p.floorId}` : "");
 
 /** The words the filter panel uses for a choice, which the chips repeat. */
 function words({ floors, rooms, members, currentUserId }: Props) {
@@ -43,30 +38,6 @@ function words({ floors, rooms, members, currentUserId }: Props) {
   };
 }
 
-/** Moves to the board with a new filter, keeping the tab that is open (the URL has the latest). */
-function useGo(initial: { place: string; vem: string }) {
-  const router = useRouter();
-  const search = useSearchParams();
-  const [pending, startTransition] = useTransition();
-  // The state is ours, not the props: those catch up only once navigation is done, and a second
-  // change made before that must not bring back the first filter's old value.
-  const [current, setCurrent] = useState(initial);
-  // ...until the server's answer changes what the filter is (a chip removed it, another change landed).
-  const [seen, setSeen] = useState(initial);
-  // While a change of ours is still on its way the props are behind it, so they are not taken as news.
-  if (seen.place !== initial.place || seen.vem !== initial.vem) {
-    setSeen(initial);
-    if (!pending) setCurrent(initial);
-  }
-  const go = (patch: Partial<typeof current>) => {
-    const next = { ...current, ...patch };
-    setCurrent(next);
-    const query = boardQuery({ ...next, tab: parseTab(search.get("flik")) });
-    startTransition(() => router.replace(query ? `/?${query}` : "/", { scroll: false }));
-  };
-  return { current, go, pending };
-}
-
 /**
  * The page header with the filter button beside the member's picture, and the panel that folds
  * open under it. Picks apply at once; Esc or the button closes the panel. Opened from the slim
@@ -74,7 +45,7 @@ function useGo(initial: { place: string; vem: string }) {
  */
 export function FilterHeader(props: Props & { title: string; subtitle?: string; children?: ReactNode }) {
   const { floors, rooms, members, currentUserId, title, subtitle, children } = props;
-  const { current, go, pending } = useGo({ place: placeOf(props), vem: props.who ?? "" });
+  const { filter: current, choose: go, pending } = useBoardQuery();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const panelId = useId();
@@ -183,7 +154,7 @@ export function FilterHeader(props: Props & { title: string; subtitle?: string; 
 
 /** One chip per filter that is on, under the tabs, each with a ✕ that removes it. */
 export function FilterChips(props: Props) {
-  const { go, current } = useGo({ place: placeOf(props), vem: props.who ?? "" });
+  const { filter: current, choose: go } = useBoardQuery();
   const w = words(props);
   const chips = activeFilters(current, w);
   if (chips.length === 0) return null;
