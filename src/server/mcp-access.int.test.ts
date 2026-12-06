@@ -2,12 +2,9 @@ import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { household, membership, user } from "@/db/schema";
+import { resolveMcpMember } from "./mcp-access";
 
 process.env.ALLOWED_EMAILS = "anna@example.com, bo@example.com";
-process.env.BETTER_AUTH_SECRET = "integration-secret-not-for-production-0123456789";
-process.env.BETTER_AUTH_URL = "http://localhost:3000";
-
-const { resolveMcpMember } = await import("./mcp-access");
 
 let homeId: string;
 beforeAll(async () => {

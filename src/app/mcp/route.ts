@@ -1,7 +1,7 @@
 import { createResourceServerChallenge } from "@better-auth/oauth-provider";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { APIError } from "better-auth/api";
-import { auth, MCP_RESOURCE } from "@/server/auth";
+import { getAuth, MCP_RESOURCE } from "@/server/auth";
 import { recordUse, resolveConnection } from "@/server/connections";
 import { handleMcpRequest } from "@/server/mcp";
 
@@ -25,15 +25,16 @@ function invalidToken(request: Request, description: string): Response {
 
 // POST only: the access token (checked here for signature, issuer, audience and expiry) names
 // the person; what that person may do is decided per call in src/server/mcp.ts.
-export const POST = requireMcpAuth(
-  auth,
-  async (request, claims) => {
-    if (!claims.sub || typeof claims.jti !== "string") return invalidToken(request, "token lacks a subject or id");
-    // A token is only as good as its connection: disconnecting an app refuses its tokens at once.
-    const connectionId = await resolveConnection(claims.sub, claims.jti);
-    if (!connectionId) return invalidToken(request, "the app was disconnected");
-    await recordUse(claims.sub, connectionId, new Date());
-    return handleMcpRequest(request, claims.sub);
-  },
-  { resource: MCP_RESOURCE },
-);
+export const POST = (request: Request) =>
+  requireMcpAuth(
+    getAuth(),
+    async (request, claims) => {
+      if (!claims.sub || typeof claims.jti !== "string") return invalidToken(request, "token lacks a subject or id");
+      // A token is only as good as its connection: disconnecting an app refuses its tokens at once.
+      const connectionId = await resolveConnection(claims.sub, claims.jti);
+      if (!connectionId) return invalidToken(request, "the app was disconnected");
+      await recordUse(claims.sub, connectionId, new Date());
+      return handleMcpRequest(request, claims.sub);
+    },
+    { resource: MCP_RESOURCE },
+  )(request);

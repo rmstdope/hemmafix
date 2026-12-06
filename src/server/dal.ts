@@ -7,7 +7,8 @@ import { db } from "@/db";
 import { membership } from "@/db/schema";
 import type { Role } from "@/lib/permissions";
 import { decideAccess } from "@/lib/access";
-import { allowedEmails, auth } from "./auth";
+import { allowedEmails } from "./allowed-emails";
+import { getAuth } from "./auth";
 
 export type CurrentMember = {
   userId: string;
@@ -19,7 +20,7 @@ export type CurrentMember = {
 
 /** Returns the logged-in member, or null. Deduplicated per request. */
 export const getCurrentMember = cache(async (): Promise<CurrentMember | null> => {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getAuth().api.getSession({ headers: await headers() });
   if (!session) return null;
   // Re-checked on every request: removing someone from ALLOWED_EMAILS takes effect at once.
   if (decideAccess(session.user, allowedEmails()) !== "ok") return null;
