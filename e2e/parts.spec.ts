@@ -153,11 +153,18 @@ test("at 320px the four tabs share the bar and nothing overflows", { tag: RUN_ON
   await logIn(context, "anna", "adult");
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/");
-  const links = await parts(page).getByRole("link").all();
-  expect(links).toHaveLength(4);
+  const tabs = parts(page).getByRole("link");
+  // The bar streams in after the page, and `.all()` does not wait for it.
+  await expect(tabs).toHaveCount(4);
+  const links = await tabs.all();
   const boxes = await Promise.all(links.map(async (l) => (await l.boundingBox())!));
   for (const box of boxes) expect(Math.abs(box.width - boxes[0]!.width)).toBeLessThan(2);
   expect(boxes[0]!.height).toBeLessThan(80);
+  // The bar is fixed, so tabs running off it never widen the document.
+  for (const box of boxes) {
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320.5);
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
