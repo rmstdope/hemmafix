@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { logIn, seedChore, seedRooms } from "./support/family";
 import { menuButton } from "./support/menu";
+import { RUN_ONCE } from "./support/tags";
 import { expect, test } from "./support/test";
 
 const tick = (page: Page, title: string) => page.getByRole("button", { name: `${title}: markera som klar` }).click();
@@ -72,7 +73,7 @@ test("turned off it stays off after a reload, keeps the menu open, and works fro
   await expect(sw(page)).toHaveAttribute("aria-checked", "false");
 });
 
-test("on, every coin clinks and vibrates; off, nothing", async ({ page, context }) => {
+test("on, every coin clinks and vibrates; off, nothing", { tag: RUN_ONCE }, async ({ page, context }) => {
   await setUp(page, context);
   await tick(page, "Diska");
   await expect(page.getByRole("status")).toHaveText("Du fick 10 mynt");
@@ -80,7 +81,7 @@ test("on, every coin clinks and vibrates; off, nothing", async ({ page, context 
   expect(await seen(page)).toEqual({ clinks: 5, taps: 5 });
 });
 
-test("off, a tick-off makes no sound and no vibration", async ({ page, context }) => {
+test("off, a tick-off makes no sound and no vibration", { tag: RUN_ONCE }, async ({ page, context }) => {
   await setUp(page, context);
   await menuButton(page).click();
   await sw(page).click();
@@ -93,7 +94,7 @@ test("off, a tick-off makes no sound and no vibration", async ({ page, context }
   expect(await seen(page)).toEqual({ clinks: 0, taps: 0 });
 });
 
-test("off, reduced motion is quiet too; the setting belongs to the device, not the person", async ({ page, browser, context }) => {
+test("off, reduced motion is quiet too; the setting belongs to the device, not the person", { tag: RUN_ONCE }, async ({ page, browser, context }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await setUp(page, context);
   await menuButton(page).click();

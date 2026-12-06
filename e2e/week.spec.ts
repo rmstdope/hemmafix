@@ -83,7 +83,7 @@ test("the week's Mynt counts chests and badges too, and four digits fit a 300 px
   expect(box.x + box.width).toBeLessThanOrEqual(300);
 });
 
-test("the Monday sheet counts chests and badges in both weeks", async ({ page, context }) => {
+test("the Monday sheet counts chests and badges in both weeks", { tag: RUN_ONCE }, async ({ page, context }) => {
   const anna = await logIn(context, "anna", "adult");
   await seedRooms("Kök");
   await seedChestAndBadges(anna.id, 7, ["first-task", "ten-same"]);
@@ -94,7 +94,7 @@ test("the Monday sheet counts chests and badges in both weeks", async ({ page, c
   await expect(sheet.getByRole("row", { name: /^Mynt 59 34$/ })).toBeVisible();
 });
 
-test("the Monday sheet shows last week once, and does not come back", async ({ page, context }) => {
+test("the Monday sheet shows last week once, and does not come back", { tag: RUN_ONCE }, async ({ page, context }) => {
   const anna = await logIn(context, "anna", "adult");
   await seenLastWeek(anna.id);
   await page.goto("/");
@@ -114,7 +114,7 @@ test("the Monday sheet shows last week once, and does not come back", async ({ p
   await expect(sheet).toHaveCount(0);
 });
 
-test("Esc also closes the Monday sheet for good", async ({ page, context }) => {
+test("Esc also closes the Monday sheet for good", { tag: RUN_ONCE }, async ({ page, context }) => {
   const anna = await logIn(context, "anna", "adult");
   await seenLastWeek(anna.id);
   await page.goto("/");
@@ -129,7 +129,7 @@ test("Esc also closes the Monday sheet for good", async ({ page, context }) => {
   await expect(page.getByRole("dialog", { name: "Din vecka" })).toHaveCount(0);
 });
 
-test("a child gets the Monday sheet too", async ({ page, context }) => {
+test("a child gets the Monday sheet too", { tag: RUN_ONCE }, async ({ page, context }) => {
   const bo = await logIn(context, "bo", "child");
   await seenLastWeek(bo.id);
   await page.goto("/");

@@ -2,6 +2,7 @@ import type { Browser, Page } from "@playwright/test";
 import { E2E_BASE_URL } from "./support/env";
 import { addMember, logIn, seedList } from "./support/family";
 import { wear } from "./support/sky";
+import { RUN_ONCE } from "./support/tags";
 import { expect, test } from "./support/test";
 
 const rows = (page: Page) => page.getByRole("list", { name: "Listor" }).getByRole("listitem");
@@ -68,7 +69,7 @@ test("a private list is made with the people picked, who see it and say so", asy
   await bo.context.close();
 });
 
-test("sharing, stopping and making public show up at once, and a lost list sends its reader to Listor", async ({
+test("sharing, stopping and making public show up at once, and a lost list sends its reader to Listor", { tag: RUN_ONCE }, async ({
   page,
   context,
   browser,
@@ -136,7 +137,7 @@ test("sharing, stopping and making public show up at once, and a lost list sends
   await bo.context.close();
 });
 
-test("an older list is public, and an adult but no child may make it private", async ({ page, context, browser }) => {
+test("an older list is public, and an adult but no child may make it private", { tag: RUN_ONCE }, async ({ page, context, browser }) => {
   await logIn(context, "anna", "adult");
   const bo = await boScreen(browser);
   const list = await seedList("Handla");
@@ -156,7 +157,7 @@ test("an older list is public, and an adult but no child may make it private", a
   await bo.context.close();
 });
 
-test("a failed save keeps the sheet and the choice", async ({ page, context }) => {
+test("a failed save keeps the sheet and the choice", { tag: RUN_ONCE }, async ({ page, context }) => {
   const anna = await logIn(context, "anna", "adult");
   await addMember("Sara Andersson");
   const list = await seedList("Kalaset", [], undefined, { creatorId: anna.id });
@@ -223,7 +224,7 @@ test("many names wrap under the list name in a narrow window, and alone at home 
   expect(last!.x + last!.width).toBeLessThanOrEqual(320);
 });
 
-test("Ändra reads light on a sky theme, like the words beside it", async ({ page, context }) => {
+test("Ändra reads light on a sky theme, like the words beside it", { tag: RUN_ONCE }, async ({ page, context }) => {
   const anna = await logIn(context, "anna", "adult");
   await wear(anna.id, "jul");
   const list = await seedList("Handla");
