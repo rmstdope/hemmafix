@@ -205,6 +205,7 @@ test("a bonus chore comes back by itself when its wait ends, and can be done aga
     /Plocka ur diskmaskinen.*Kök · Alla/,
     /Bära ut soporna.*Kök · Alla/,
   ]);
+  // The line above is the proof; this one guards against a day to miss showing up as late.
   await expect(group(page).locator(".text-destructive")).toHaveCount(0);
 });
 

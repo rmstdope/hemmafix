@@ -125,6 +125,7 @@ test("an event is added from the round +, by a child too, and every open Kalende
   await expect(note(theirs, "Kalas hos Ali är tillagd")).toBeVisible();
   await expect(card(theirs, "Kalas hos Ali")).toBeVisible();
   await afterNextLook(page, () => expect(card(page, "Kalas hos Ali")).toBeVisible({ timeout: 1_000 }));
+  expect(google.writes).toMatchObject([{}, { method: "POST", body: { summary: "Kalas hos Ali" } }]);
   await other.close();
 });
 
