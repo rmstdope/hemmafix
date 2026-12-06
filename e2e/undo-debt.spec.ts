@@ -22,7 +22,7 @@ const openKlart = async (page: Page) => {
   await page.getByText(/Klart senaste veckan/).click();
 };
 
-test("undoing a tick whose coins are spent asks first, and Ångra ändå leaves a red minus", async ({ page, context }) => {
+test("undoing a tick whose coins are spent asks first, and Ångra ändå leaves a red minus", { tag: RUN_ONCE }, async ({ page, context }) => {
   const bo = await logIn(context, "bo", "child");
   const home = await spentAfterTick(bo.id, 150);
   await db.insert(reward).values({ householdId: home, name: "Glass", price: 50 });

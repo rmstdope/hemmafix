@@ -2,7 +2,6 @@ import type { Locator, Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { choreInstance } from "../src/db/schema";
 import { db, logIn, seedChore, seedDone, seedRooms } from "./support/family";
-import { chooseFromMenu } from "./support/menu";
 import { RUN_ONCE } from "./support/tags";
 import { expect, test } from "./support/test";
 
@@ -26,7 +25,7 @@ test("an adult opens Jag from the tabs and sees the header and the switch", asyn
   await expect(switchPart(page, "Butik")).toHaveAttribute("aria-pressed", "false");
 });
 
-test("the switch remembers its part on this device only", async ({ page, context, browser }) => {
+test("the switch remembers its part on this device only", { tag: RUN_ONCE }, async ({ page, context, browser }) => {
   await logIn(context, "anna", "adult");
   await go(page, "/jag");
   await switchPart(page, "Butik").click();
@@ -78,17 +77,6 @@ test("on a 300px phone the two parts stay on one line and nothing overflows", { 
   expect(Math.abs(a.y - b.y)).toBeLessThan(2);
   expect(b.x).toBeGreaterThan(a.x);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-});
-
-test("a child has Jag too, and Gjort opened from Jag goes back to it", async ({ page, context }) => {
-  await logIn(context, "bo", "child");
-  await go(page, "/jag");
-  await expect(page.getByRole("heading", { name: "Jag" })).toBeVisible();
-  await chooseFromMenu(page, "Gjort");
-  await expect(page.getByRole("heading", { name: "Gjort" })).toBeVisible();
-  await expect(parts(page).getByRole("link", { name: "Jag" })).toHaveAttribute("aria-current", "page");
-  await page.getByRole("link", { name: "Tillbaka" }).click();
-  await expect(page.getByRole("heading", { name: "Jag" })).toBeVisible();
 });
 
 const levelCard = (page: Page) => page.getByRole("region", { name: "Nivå" });

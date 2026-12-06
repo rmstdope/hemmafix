@@ -3,6 +3,7 @@ import { PASS_EVERY_MS, PASS_MS } from "../src/lib/sky";
 import { logIn, seedChore, seedDone, seedRooms } from "./support/family";
 import { chooseFromMenu } from "./support/menu";
 import { body, flightAt, grant, hydrated, openButik, paintedMidFlight, part, pausedClock, pieceTops, wear, WHITE } from "./support/sky";
+import { RUN_ONCE } from "./support/tags";
 import { expect, test } from "./support/test";
 
 const SKY = "rgb(42, 24, 70)";
@@ -159,7 +160,7 @@ test("the home settings pages wear it, deeper in dark mode, and Jul takes its pl
   await expect(page.locator("html")).toHaveAttribute("data-sky", "jul");
 });
 
-test("the sky is there before the person's choice has arrived", async ({ page, context }) => {
+test("the sky is there before the person's choice has arrived", { tag: RUN_ONCE }, async ({ page, context }) => {
   const bo = await logIn(context, "bo", "child");
   await wear(bo.id, "kalas");
   await page.goto("/");
@@ -325,7 +326,7 @@ test("under reduced motion the party sky stands still, and no bunch comes", asyn
   await expect(bunch(page)).toHaveCount(0);
 });
 
-test("a preview that cannot be afforded says what is missing, and stands still under reduced motion", async ({ page, context }) => {
+test("a preview that cannot be afforded says what is missing, and stands still under reduced motion", { tag: RUN_ONCE }, async ({ page, context }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const bo = await logIn(context, "bo", "child");
   await grant(bo.id, 180);

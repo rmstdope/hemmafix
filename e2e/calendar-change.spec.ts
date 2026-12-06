@@ -142,7 +142,7 @@ test("after agreeing, Ta bort comes back to its question", async ({ page, contex
   await expect(page).toHaveURL(/\/kalender$/);
 });
 
-test("an event is changed in the sheet, and every open Kalender shows it", async ({ page, context, google, browser }) => {
+test("an event is changed in the sheet, and every open Kalender shows it", { tag: RUN_ONCE }, async ({ page, context, google, browser }) => {
   google.events = [mine()];
   await openAsAnna({ page, context });
   const other = await browser.newContext();
