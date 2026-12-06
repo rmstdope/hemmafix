@@ -16,7 +16,7 @@ Agreed with the navigator 2026-11-27.
   Belongs here:    server code against a real Postgres — each server function's and action's rules, refusals and household scoping, the login hooks, live notifications, migrations with the previous release's code
   Not here:        pure logic a unit test pins branch by branch; a mocked database; waits on the real clock
   Enough is:       every rule and refusal once, at the function that decides it
-  Retires:         a migration's tests, those of reshaped data included, in the pull request that adds the next migration, once the earlier one is live in production; the newest migration (all of them, when one pull request adds several) stays tested (agreed 2026-12-06)
+  Retires:         a migration's tests, those of reshaped data included, in the pull request that adds the next migration, once the earlier one is live in production (until then it stays); the newest migration (all of them, when one pull request adds several) stays tested (agreed 2026-12-06)
 
 ## System           e2e/*.spec.ts, pnpm test:e2e (the production build in Chromium, mobile and desktop); deploy/smoke-test.sh for the image; src/server/mcp*.int.test.ts for what a connected app does through its tools
   Belongs here:    one requirement each, named by its ID — what a family member sees and does, on phone and desktop (REL-3 is proven by the repository checks)
