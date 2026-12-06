@@ -26,10 +26,11 @@ test("ticking off the last task in Nu drops confetti for about two seconds and s
   await tick(page, "Diska");
   await expect(nuEmpty(page)).toBeVisible();
   await expect(confetti(page)).toBeVisible();
-  // The confetti's own timer, run by hand: just short of its end it is still falling, then it is gone.
-  await page.clock.runFor(CONFETTI_MS - 100);
+  // The confetti's own timer, run by hand: part-way it is still falling, then it is gone. The clock
+  // also runs in real time, so the first step leaves room for a slow poll of the line above.
+  await page.clock.runFor(CONFETTI_MS / 2);
   await expect(confetti(page)).toBeVisible();
-  await page.clock.runFor(1_000);
+  await page.clock.runFor(CONFETTI_MS);
   await expect(confetti(page)).toBeHidden();
 });
 
