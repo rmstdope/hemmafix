@@ -177,7 +177,7 @@ test("within Senare the chore moves to its new place and keeps focus", async ({ 
   await expect(more(page, "Byta")).toBeFocused();
 });
 
-test("a tapped tab survives a postponement and a reload", async ({ page, context }) => {
+test("a tapped tab survives a postponement and a reload", { tag: RUN_ONCE }, async ({ page, context }) => {
   await logIn(context, "anna", "adult");
   await seedBoard();
   await page.goto("/");
@@ -236,7 +236,7 @@ test("Välj dag… opens the device's picker, from today for a late chore and el
   await expect(dateField(page, "Byta")).toHaveAttribute("min", inDays(6));
 });
 
-test("picking today for a late chore is the same move as Idag", async ({ page, context }) => {
+test("picking today for a late chore is the same move as Idag", { tag: RUN_ONCE }, async ({ page, context }) => {
   await logIn(context, "anna", "adult");
   await seedBoard();
   await page.goto("/");
@@ -292,7 +292,7 @@ test("a chore without a day has no Skjut upp, and a child has no ⌄ at all", as
   await childContext.close();
 });
 
-test("the move shows at once and reaches the family's other devices", async ({ page, context, browser }) => {
+test("the move shows at once and reaches the family's other devices", { tag: RUN_ONCE }, async ({ page, context, browser }) => {
   await logIn(context, "anna", "adult");
   await seedBoard();
   const childContext = await browser.newContext();
@@ -322,7 +322,7 @@ test("the move shows at once and reaches the family's other devices", async ({ p
   await childContext.close();
 });
 
-test("a failed save puts the chore back and says so", async ({ page, context }) => {
+test("a failed save puts the chore back and says so", { tag: RUN_ONCE }, async ({ page, context }) => {
   await logIn(context, "anna", "adult");
   await seedBoard();
   await page.goto("/");
@@ -336,7 +336,7 @@ test("a failed save puts the chore back and says so", async ({ page, context }) 
   await expect(notice(page, "flyttad")).toHaveCount(0);
 });
 
-test("a chore removed meanwhile is said so and the list catches up", async ({ page, context }) => {
+test("a chore removed meanwhile is said so and the list catches up", { tag: RUN_ONCE }, async ({ page, context }) => {
   await logIn(context, "anna", "adult");
   await seedBoard();
   // No live refresh: the page must learn this from the refused move itself.
@@ -352,7 +352,7 @@ test("a chore removed meanwhile is said so and the list catches up", async ({ pa
   await expect(tab(page, "Imorgon")).toHaveText("Imorgon0");
 });
 
-test("Ångra after a change elsewhere changes nothing", async ({ page, context }) => {
+test("Ångra after a change elsewhere changes nothing", { tag: RUN_ONCE }, async ({ page, context }) => {
   await logIn(context, "anna", "adult");
   await seedBoard();
   await page.goto("/");

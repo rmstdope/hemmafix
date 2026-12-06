@@ -25,7 +25,7 @@ test("an adult opens Jag from the tabs and sees the header and the switch", asyn
   await expect(switchPart(page, "Butik")).toHaveAttribute("aria-pressed", "false");
 });
 
-test("the switch remembers its part on this device only", async ({ page, context, browser }) => {
+test("the switch remembers its part on this device only", { tag: RUN_ONCE }, async ({ page, context, browser }) => {
   await logIn(context, "anna", "adult");
   await go(page, "/jag");
   await switchPart(page, "Butik").click();
