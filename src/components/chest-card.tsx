@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { DialogNotices } from "./notices";
 
 /**
  * The day's chest: a card in the middle of the screen over a dark backdrop, on the browser's own
@@ -83,6 +84,7 @@ export function ChestCard({ coins, onFinish }: { coins: number; onFinish: (origi
           </>
         )}
       </div>
+      <DialogNotices />
     </dialog>
   );
 }

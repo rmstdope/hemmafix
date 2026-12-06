@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { DialogNotices } from "./notices";
 
 /**
  * Closes a `<dialog>` on Escape from the key itself: the browser's `cancel` event may be refused
@@ -69,6 +70,7 @@ export function Modal({
         </h2>
         {children}
       </div>
+      <DialogNotices />
     </dialog>
   );
 }
