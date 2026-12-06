@@ -5,6 +5,7 @@ import { addDays, todayIso } from "../src/lib/dates";
 import { standInForConsent } from "./support/consent";
 import { grantCalendar, logIn } from "./support/family";
 import { startGoogle, timed, type GoogleEvent } from "./support/google";
+import { afterNextLook } from "./support/look";
 import { RUN_ONCE } from "./support/tags";
 import { expect, test as base } from "./support/test";
 
@@ -26,8 +27,6 @@ const part = (page: Page, group: "Börjar" | "Slutar", name: "Datum" | "Tid") =>
 const note = (page: Page, text: string) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 const dot = (page: Page) => page.getByRole("navigation", { name: "Delar" }).locator("[data-calendar-dot]");
 const invitation = (page: Page) => page.getByRole("heading", { name: "Lägg till och ändra händelser här" });
-/** A change in Google reaches an open page with the next look, well within this. */
-const LIVE = { timeout: 25_000 };
 
 /** An event Anna created. */
 const mine = (title = "Simskola", from = "10:00", to = "11:00"): GoogleEvent => ({
@@ -144,13 +143,13 @@ test("after agreeing, Ta bort comes back to its question", async ({ page, contex
 });
 
 test("an event is changed in the sheet, and every open Kalender shows it", async ({ page, context, google, browser }) => {
-  test.setTimeout(90_000);
   google.events = [mine()];
   await openAsAnna({ page, context });
   const other = await browser.newContext();
   const bo = await logIn(other, "bo", "child");
   await grantCalendar(bo.id);
   const theirs = await other.newPage();
+  await theirs.clock.install();
   await theirs.goto(new URL("/kalender", page.url()).href);
   await expect(card(theirs, "Simskola")).toBeVisible();
 
@@ -199,7 +198,7 @@ test("an event is changed in the sheet, and every open Kalender shows it", async
   expect(google.writes).toMatchObject([{ method: "PATCH", sendUpdates: "all", body: { summary: "Innebandy" } }]);
   await button(page, "Stäng").click();
   await expect(card(page, "Innebandy")).toContainText("10:00–12:00");
-  await expect(card(theirs, "Innebandy")).toBeVisible(LIVE);
+  await afterNextLook(theirs, () => expect(card(theirs, "Innebandy")).toBeVisible({ timeout: 1_000 }));
   await other.close();
 });
 
