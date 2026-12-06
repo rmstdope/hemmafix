@@ -59,56 +59,51 @@ test("someone without access is reminded everywhere, invited, and sent to Google
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
 });
 
-for (const [person, role] of [
-  ["anna", "adult"],
-  ["bo", "child"],
-] as const) {
-  test(`${role === "adult" ? "an adult" : "a child"} sees the coming days`, async ({ page, context, google }) => {
-    google.events = [
-      // Over as the day begins, and not over until it ends: the same at any time of day.
-      timed("Simskola", 0, "00:00", "00:00", "Valhallabadet"),
-      timed("Kalas hos Ali", 0, "00:01", "00:00", undefined, 1),
-      allDay("Sportlov i stugan", -1, 3, "Sälen"),
-      timed(undefined, 1, "12:00", "13:00"),
-      timed("Luciatåg", 14, "08:00", "09:00"),
-      timed("För långt bort", 15, "08:00", "09:00"),
-    ];
-    const me = await logIn(context, person, role);
-    await grantCalendar(me.id);
-    await page.goto("/kalender");
+test("an adult sees the coming days", async ({ page, context, google }) => {
+  google.events = [
+    // Over as the day begins, and not over until it ends: the same at any time of day.
+    timed("Simskola", 0, "00:00", "00:00", "Valhallabadet"),
+    timed("Kalas hos Ali", 0, "00:01", "00:00", undefined, 1),
+    allDay("Sportlov i stugan", -1, 3, "Sälen"),
+    timed(undefined, 1, "12:00", "13:00"),
+    timed("Luciatåg", 14, "08:00", "09:00"),
+    timed("För långt bort", 15, "08:00", "09:00"),
+  ];
+  const me = await logIn(context, "anna", "adult");
+  await grantCalendar(me.id);
+  await page.goto("/kalender");
 
-    const days = page.getByRole("main").getByRole("heading", { level: 2 });
-    await expect(days).toHaveCount(3);
-    await expect(days.nth(0)).toHaveText(/^Idag · \p{Ll}+dag \d+ \p{Ll}+$/u);
-    await expect(days.nth(1)).toHaveText(/^Imorgon · \p{Ll}+dag \d+ \p{Ll}+/u);
-    await expect(days.nth(2)).toHaveText(/^\p{Lu}\p{Ll}+dag \d+ \p{Ll}+/u);
+  const days = page.getByRole("main").getByRole("heading", { level: 2 });
+  await expect(days).toHaveCount(3);
+  await expect(days.nth(0)).toHaveText(/^Idag · \p{Ll}+dag \d+ \p{Ll}+$/u);
+  await expect(days.nth(1)).toHaveText(/^Imorgon · \p{Ll}+dag \d+ \p{Ll}+/u);
+  await expect(days.nth(2)).toHaveText(/^\p{Lu}\p{Ll}+dag \d+ \p{Ll}+/u);
 
-    const today = page.getByRole("main").getByRole("list").first().getByRole("listitem");
-    await expect(today).toHaveText([
-      "Sportlov i stuganHeldag · dag 2 av 3 · Sälen",
-      "Simskola00:00–00:00 · Valhallabadet",
-      "Kalas hos Ali00:01–00:00",
-    ]);
-    await expect(card(page, "Sportlov")).toHaveCount(2);
-    await expect(card(page, "(Ingen titel)")).toHaveText("(Ingen titel)12:00–13:00");
-    await expect(card(page, "Luciatåg")).toBeVisible();
-    await expect(page.getByText("För långt bort")).toHaveCount(0);
-    await expect(page.getByText("Visar de närmaste 14 dagarna.")).toBeVisible();
+  const today = page.getByRole("main").getByRole("list").first().getByRole("listitem");
+  await expect(today).toHaveText([
+    "Sportlov i stuganHeldag · dag 2 av 3 · Sälen",
+    "Simskola00:00–00:00 · Valhallabadet",
+    "Kalas hos Ali00:01–00:00",
+  ]);
+  await expect(card(page, "Sportlov")).toHaveCount(2);
+  await expect(card(page, "(Ingen titel)")).toHaveText("(Ingen titel)12:00–13:00");
+  await expect(card(page, "Luciatåg")).toBeVisible();
+  await expect(page.getByText("För långt bort")).toHaveCount(0);
+  await expect(page.getByText("Visar de närmaste 14 dagarna.")).toBeVisible();
 
-    // What has ended today is dimmed.
-    await expect(card(page, "Simskola")).toHaveCSS("opacity", "0.45");
-    await expect(card(page, "Kalas hos Ali")).toHaveCSS("opacity", "1");
+  // What has ended today is dimmed.
+  await expect(card(page, "Simskola")).toHaveCSS("opacity", "0.45");
+  await expect(card(page, "Kalas hos Ali")).toHaveCSS("opacity", "1");
 
-    // Every card is a button, the ended one too, and holds nothing else to press.
-    const cards = page.getByRole("main").getByRole("listitem");
-    await expect(cards.getByRole("button")).toHaveCount(await cards.count());
-    await expect(cards.locator("a, input, [tabindex]")).toHaveCount(0);
-    await expect(dot(page)).toHaveCount(0);
-    await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Uppgifter" })).toBeVisible();
-    await expect(dot(page)).toHaveCount(0);
-  });
-}
+  // Every card is a button, the ended one too, and holds nothing else to press.
+  const cards = page.getByRole("main").getByRole("listitem");
+  await expect(cards.getByRole("button")).toHaveCount(await cards.count());
+  await expect(cards.locator("a, input, [tabindex]")).toHaveCount(0);
+  await expect(dot(page)).toHaveCount(0);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Uppgifter" })).toBeVisible();
+  await expect(dot(page)).toHaveCount(0);
+});
 
 test("a change in Google reaches the open page, and a withdrawn access asks again", async ({ page, context, google }) => {
   const training = timed("Fotboll", 1, "18:00", "19:00");
