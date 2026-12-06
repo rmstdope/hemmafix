@@ -12,6 +12,7 @@ import type { Recurrence, RecurrenceUnit } from "@/lib/recurrence";
 import { CoinStepper } from "./coin-stepper";
 import { fieldClass } from "./field-class";
 import { KindSwitch, type TaskKind } from "./kind-switch";
+import { NumberField } from "./number-field";
 import { RoomField } from "./room-field";
 import { WaitField } from "./wait-field";
 
@@ -94,17 +95,7 @@ export function EditChoreForm({
         {recurring && (
           <div className="grid grid-cols-[auto_5rem_1fr] items-center gap-2">
             <span>Var</span>
-            <Input
-              type="number"
-              name="interval"
-              aria-label="Antal"
-              inputMode="numeric"
-              // No required, min or max: the browser's refusal is in its own language. The server answers instead.
-              step="any"
-              value={interval}
-              onChange={(e) => setInterval(e.target.value)}
-              className="h-11 text-base md:text-sm"
-            />
+            <NumberField name="interval" label="Antal" value={interval} onChange={setInterval} />
             <select name="unit" aria-label="Enhet" defaultValue={task.recurrence?.unit ?? "week"} className={fieldClass}>
               {UNITS.map((u) => (
                 <option key={u.value} value={u.value}>
