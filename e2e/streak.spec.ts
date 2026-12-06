@@ -111,7 +111,7 @@ test("on a narrow phone the flame, coin pill and picture stay on one row and fit
   expect(Math.abs(boxes[0]!.y - boxes[2]!.y)).toBeLessThan(20);
 });
 
-test("the streak follows a tick made on another device", async ({ page, context }) => {
+test("the streak follows a tick made on another device", { tag: RUN_ONCE }, async ({ page, context }) => {
   await logIn(context, "bo", "child");
   const rooms = await seedRooms("Kök");
   await seedChore({ title: "Diska", roomId: rooms["Kök"]!.id, recurrence: null });

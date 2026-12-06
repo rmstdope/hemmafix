@@ -3,6 +3,7 @@ import { PASS_MS } from "../src/lib/sky";
 import { holdLooks, logIn, seedChore, seedDone, seedRooms } from "./support/family";
 import { chooseFromMenu } from "./support/menu";
 import { body, flightAt, grant, hydrated, openButik, paintedMidFlight, part, pausedClock, pieceTops, wear, WHITE } from "./support/sky";
+import { RUN_ONCE } from "./support/tags";
 import { expect, test } from "./support/test";
 
 const SKY = "rgb(15, 31, 61)";
@@ -133,7 +134,7 @@ test("an open filter button is white with dark ink, and an opened section stays 
   await expect(page.getByRole("button", { name: "Mjölk: ångra avbockad" })).toHaveCSS("background-color", GREEN);
 });
 
-test("dark mode deepens the sky and keeps its dark rows", async ({ page, context }) => {
+test("dark mode deepens the sky and keeps its dark rows", { tag: RUN_ONCE }, async ({ page, context }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   const bo = await logIn(context, "bo", "child");
   await wearJul(bo.id);
@@ -161,7 +162,7 @@ test("the home settings pages wear it too, and switching away afterwards removes
   await expect(body(page)).not.toHaveCSS("background-color", SKY);
 });
 
-test("a page left before its marks arrived does not keep the sky once the person switches away", async ({ page, context }) => {
+test("a page left before its marks arrived does not keep the sky once the person switches away", { tag: RUN_ONCE }, async ({ page, context }) => {
   const anna = await logIn(context, "anna", "adult");
   await wearJul(anna.id);
   await page.goto("/jag");
@@ -190,7 +191,7 @@ test("a page left before its marks arrived does not keep the sky once the person
   await expect(body(page)).not.toHaveCSS("background-color", SKY);
 });
 
-test("the sky is there before the person's choice has arrived, and never on the login page", async ({ page, context }) => {
+test("the sky is there before the person's choice has arrived, and never on the login page", { tag: RUN_ONCE }, async ({ page, context }) => {
   const bo = await logIn(context, "bo", "child");
   await wearJul(bo.id);
   await page.goto("/");
@@ -216,7 +217,7 @@ test("the sky is there before the person's choice has arrived, and never on the 
   await expect(body(page)).not.toHaveCSS("background-color", SKY);
 });
 
-test("a session that ended sends the person to a login page without the sky", async ({ page, context }) => {
+test("a session that ended sends the person to a login page without the sky", { tag: RUN_ONCE }, async ({ page, context }) => {
   const bo = await logIn(context, "bo", "child");
   await wearJul(bo.id);
   // No live updates: the refresh that follows the stream opening would redirect before the press,
@@ -234,7 +235,7 @@ test("a session that ended sends the person to a login page without the sky", as
   await expect(body(page)).not.toHaveCSS("background-color", SKY);
 });
 
-test("signing out forgets the sky on this device", async ({ page, context }) => {
+test("signing out forgets the sky on this device", { tag: RUN_ONCE }, async ({ page, context }) => {
   const bo = await logIn(context, "bo", "child");
   await wearJul(bo.id);
   await page.goto("/");
@@ -318,7 +319,7 @@ test("the sleigh flies four seconds every thirty, over everything, and presses g
   await expect(page.getByRole("dialog")).toBeHidden();
 });
 
-test("moving between the parts and Hemmet neither restarts nor interrupts the rhythm", async ({ page, context }) => {
+test("moving between the parts and Hemmet neither restarts nor interrupts the rhythm", { tag: RUN_ONCE }, async ({ page, context }) => {
   const anna = await logIn(context, "anna", "adult");
   await wearJul(anna.id);
   await page.clock.install();
@@ -368,7 +369,7 @@ test("under reduced motion the sky stands still with everything scattered over i
   expect(await pieceTops(sky(page))).toHaveLength(52);
 });
 
-test("under reduced motion the preview is still too", async ({ page, context }) => {
+test("under reduced motion the preview is still too", { tag: RUN_ONCE }, async ({ page, context }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const bo = await logIn(context, "bo", "child");
   await grant(bo.id, 100);

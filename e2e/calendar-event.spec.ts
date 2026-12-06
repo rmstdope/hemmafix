@@ -236,7 +236,7 @@ test("the cards and the sheet work from the keyboard", async ({ page, context, g
   }
 });
 
-test("a change in Google shows in the open sheet, and so does a deletion", async ({ page, context, google }) => {
+test("a change in Google shows in the open sheet, and so does a deletion", { tag: RUN_ONCE }, async ({ page, context, google }) => {
   const training = timed("Fotboll", 1, "18:00", "19:00", "Planen");
   google.events = [training];
   const me = await logIn(context, "anna", "adult");

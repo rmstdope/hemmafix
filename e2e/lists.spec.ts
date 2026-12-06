@@ -325,7 +325,7 @@ test("the order of the lists is each person's own and is kept", async ({ page, c
   await other.close();
 });
 
-test("lists, ticks, renames and removals from others appear without a reload", async ({ page, context, browser }) => {
+test("lists, ticks, renames and removals from others appear without a reload", { tag: RUN_ONCE }, async ({ page, context, browser }) => {
   await logIn(context, "anna", "adult");
   const inkop = await seedList("Inköp", ["Kaffe", "Mjölk"]);
   await go(page, "/listor");
@@ -388,7 +388,7 @@ test("a save that fails is undone, says so, and keeps what was typed", { tag: RU
   await expect(page.getByRole("button", { name: /^Klart/ })).toHaveCount(0);
 });
 
-test("a child does everything an adult does, apart from Hemmet", async ({ page, context }) => {
+test("a child does everything an adult does, apart from Hemmet", { tag: RUN_ONCE }, async ({ page, context }) => {
   await logIn(context, "bo", "child");
   await go(page, "/listor");
   await expect(await menuItem(page, "Gjort")).toBeVisible();
@@ -405,7 +405,7 @@ test("a child does everything an adult does, apart from Hemmet", async ({ page, 
   await expect(page.getByText("Packning är borttagen")).toBeVisible();
 });
 
-test("a Ny lista that fails to save shows the error and keeps the sheet open with the name", async ({ page, context }) => {
+test("a Ny lista that fails to save shows the error and keeps the sheet open with the name", { tag: RUN_ONCE }, async ({ page, context }) => {
   await logIn(context, "anna", "adult");
   await go(page, "/listor");
   await newList(page).click();
