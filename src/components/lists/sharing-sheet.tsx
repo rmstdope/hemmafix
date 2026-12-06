@@ -3,6 +3,7 @@
 import { useRef, useState, useTransition, type RefObject } from "react";
 import { Sheet } from "@/components/sheet";
 import type { ListSharing } from "@/lib/lists";
+import { SaveFooter } from "./save-footer";
 import { SharingPicker, type ShareChoice } from "./sharing-picker";
 
 /** Vem ser listan?: changes who sees a list. Closing it without Spara changes nothing. */
@@ -37,11 +38,7 @@ export function SharingSheet({
         }}
       >
         <SharingPicker value={sharing} onChange={setSharing} choices={choices} switchRef={first} />
-        <div className="mt-4 flex justify-end">
-          <button type="submit" disabled={pending} className="h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">
-            Spara
-          </button>
-        </div>
+        <SaveFooter pending={pending} submitLabel="Spara" />
       </form>
     </Sheet>
   );

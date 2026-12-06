@@ -2,8 +2,9 @@
 
 import { useRef, useState, useTransition, type RefObject } from "react";
 import { Modal } from "@/components/modal";
+import { SaveFooter } from "./save-footer";
 
-/** The window that asks for a list's name (Ny lista, Byt namn): Enter submits, an empty name does nothing. */
+/** Byt namn: the window that asks for a list's new name. Enter submits, an empty name does nothing. */
 export function NameDialog({
   title,
   initial = "",
@@ -46,14 +47,7 @@ export function NameDialog({
           autoComplete="off"
           className="h-11 w-full rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
         />
-        <div className="mt-4 flex justify-end gap-2">
-          <button type="button" onClick={() => !pending && onClose()} aria-disabled={pending} className="h-11 rounded-xl border px-4 font-semibold aria-disabled:opacity-50">
-            Avbryt
-          </button>
-          <button type="submit" aria-disabled={pending} className="h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground aria-disabled:opacity-50">
-            {submitLabel}
-          </button>
-        </div>
+        <SaveFooter pending={pending} submitLabel={submitLabel} onCancel={onClose} />
       </form>
     </Modal>
   );

@@ -36,6 +36,7 @@ import { PartBar, PartTitle } from "@/components/part-bar";
 import { useHydrated } from "./use-hydrated";
 import { NameDialog } from "./name-dialog";
 import type { ShareChoice } from "./sharing-picker";
+import { SaveFooter } from "./save-footer";
 import { SharingSheet } from "./sharing-sheet";
 
 type Focus = { box: string } | "field" | null;
@@ -446,24 +447,18 @@ function DeleteDialog({
   const [pending, startTransition] = useTransition();
   return (
     <Modal title={`Ta bort ${name}?`} onClose={() => !pending && onClose()} returnFocusTo={opener}>
-      <p className="mt-2 text-sm text-muted-foreground">Listan och allt på den tas bort för hela familjen.</p>
-      <div className="mt-4 flex justify-end gap-2">
-        <button type="button" onClick={onClose} disabled={pending} className="h-11 rounded-xl border px-4 font-semibold disabled:opacity-50">
-          Avbryt
-        </button>
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() =>
-            startTransition(async () => {
-              if (!(await onConfirm())) onClose();
-            })
-          }
-          className="h-11 rounded-xl bg-destructive px-4 font-semibold text-white disabled:opacity-50"
-        >
-          Ta bort
-        </button>
-      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (pending) return;
+          startTransition(async () => {
+            await onConfirm();
+          });
+        }}
+      >
+        <p className="mt-2 text-sm text-muted-foreground">Listan och allt på den tas bort för hela familjen.</p>
+        <SaveFooter pending={pending} submitLabel="Ta bort" onCancel={onClose} destructive />
+      </form>
     </Modal>
   );
 }
