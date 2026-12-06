@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AddChoreSheet } from "@/components/add-chore-sheet";
 import { FilterChips, FilterHeader } from "@/components/board-filters";
+import { BoardQueryProvider } from "@/components/board-query";
 import { ChoreItem } from "@/components/chore-item";
 import { GoldRows } from "@/components/gold-rows";
 import { HighFiveNotes } from "@/components/high-five-notes";
@@ -67,10 +68,8 @@ async function Board({ searchParams }: { searchParams: PageProps<"/">["searchPar
     rooms,
     members,
     currentUserId: member.userId,
-    roomId: filter.roomId,
-    floorId: filter.floorId,
-    who: filter.who,
   };
+  const place = filter.roomId ? `room:${filter.roomId}` : filter.floorId ? `floor:${filter.floorId}` : "";
 
   const rowProps = {
     members,
@@ -82,7 +81,7 @@ async function Board({ searchParams }: { searchParams: PageProps<"/">["searchPar
   };
 
   return (
-    <>
+    <BoardQueryProvider initialTab={parseTab(first(params.flik))} place={place} vem={filter.who ?? ""}>
       <LiveUpdates />
       <FilterHeader {...filterProps} title="Uppgifter" subtitle={home?.name}>
         <div className="sm:hidden">
@@ -95,7 +94,6 @@ async function Board({ searchParams }: { searchParams: PageProps<"/">["searchPar
         today={today}
         now={new Date().toISOString()}
         filtered={filtered}
-        initialTab={parseTab(first(params.flik))}
         underTabs={<FilterChips {...filterProps} />}
         nuTop={<GoldRows rows={goldRows} now={new Date().toISOString()} />}
         nuBottom={
@@ -130,7 +128,7 @@ async function Board({ searchParams }: { searchParams: PageProps<"/">["searchPar
       {isAdult && (
         <AddChoreSheet floors={floors} rooms={rooms} routines={routines} members={members} currentUserId={member.userId} today={today} />
       )}
-    </>
+    </BoardQueryProvider>
   );
 }
 
