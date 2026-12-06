@@ -50,6 +50,8 @@ test("a failed Ny lista says so at the top, and the message goes with the closed
   await dialog.getByRole("button", { name: "Skapa" }).click();
   await expectAtTop(page, FAILED);
   await expect(dialog.getByRole("textbox", { name: "Namn" })).toHaveValue("Inköp");
+  // A keyboard user keeps their place: a button that is disabled while saving drops focus to <body>.
+  await expect.poll(() => dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
 
   // Long enough to have been read over the sheet, far shorter than a notice stays.
   // A real wait: the rule is about time passed, and a faked clock would drive sonner's timers too.
