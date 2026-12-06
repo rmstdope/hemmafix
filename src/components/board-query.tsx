@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { createContext, useContext, useRef, useState, useTransition, type ReactNode } from "react";
+import { createContext, startTransition, useContext, useRef, useState, useTransition, type ReactNode } from "react";
 import { boardQuery, type FilterChoice, type TabKey } from "@/lib/board-tabs";
 import { serverAnswers } from "./server-answers";
 
@@ -41,17 +41,17 @@ export function BoardQueryProvider({
 }: FilterChoice & { initialTab: TabKey; children: ReactNode }) {
   const router = useRouter();
   const [filterPending, startFilter] = useTransition();
-  const [tabPending, startTab] = useTransition();
   const [tab, setTab] = useState(initialTab);
   // The state is ours, not the props: those catch up only once navigation is done, and a second
   // change made before that must not bring back the first filter's old value.
   const [filter, setFilter] = useState<FilterChoice>({ place, vem });
   // ...until the server's answer changes what the filter is (another change landed).
   const [seen, setSeen] = useState<FilterChoice>({ place, vem });
-  // While a change of ours is still on its way the props are behind it, so they are not taken as news.
+  // While a filter of ours is still on its way the props are behind it, so they are not taken as news.
+  // A tab on its way carries the filter we already have, so it holds nothing back.
   if (seen.place !== place || seen.vem !== vem) {
     setSeen({ place, vem });
-    if (!filterPending && !tabPending) setFilter({ place, vem });
+    if (!filterPending) setFilter({ place, vem });
   }
   // What was chosen last, for a write that has waited.
   const latest = useRef({ ...filter, tab });
@@ -79,7 +79,7 @@ export function BoardQueryProvider({
     void serverAnswers().then((answers) => {
       document.removeEventListener("click", onClick, true);
       if (answers && !left && window.location.pathname === "/") {
-        startTab(() => router.replace(urlOf(latest.current), { scroll: false }));
+        startTransition(() => router.replace(urlOf(latest.current), { scroll: false }));
       }
     });
   };
