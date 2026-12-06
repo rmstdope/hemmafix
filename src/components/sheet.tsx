@@ -22,13 +22,13 @@ export function FloatingAdd({
   onClick: () => void;
 }) {
   return (
-    <div className="pointer-events-none sticky bottom-[calc(var(--parts-bar-h)+env(safe-area-inset-bottom)+1rem)] z-30 mt-auto flex h-14 justify-end sm:bottom-4">
+    <div className="pointer-events-none sticky bottom-[calc(var(--parts-bar-h)+env(safe-area-inset-bottom)+var(--add-gap))] z-30 mt-auto flex h-(--add-size) justify-end sm:bottom-(--add-gap)">
       <button
         ref={buttonRef}
         type="button"
         aria-label={label}
         onClick={onClick}
-        className="pointer-events-auto flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="pointer-events-auto flex size-(--add-size) items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <Plus className="size-7" aria-hidden />
       </button>
