@@ -112,3 +112,20 @@ test("Lägg till without a room or a title is refused in Swedish by the app, not
   await expect(form).toBeVisible();
   expect(await db.select({ id: chore.id }).from(chore)).toHaveLength(0);
 });
+
+test("a save that never reaches the server keeps Ny uppgift and what was typed, and says so", async ({ page, context }) => {
+  await logIn(context, "anna", "adult");
+  await seedRooms("Badrum", "Kök");
+  const form = await openForm(page);
+  await form.getByRole("textbox", { name: "Titel" }).fill("Torka bänken");
+  await form.getByRole("combobox", { name: "Rum" }).selectOption({ label: "Kök" });
+
+  // A phone that lost its connection: the action's POST fails before any answer.
+  await page.route("**/*", (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+  await form.getByRole("button", { name: "Lägg till" }).click();
+
+  await expect(page.getByText("Det gick inte att spara. Försök igen.")).toBeVisible();
+  await expect(form).toBeVisible();
+  await expect(form.getByRole("textbox", { name: "Titel" })).toHaveValue("Torka bänken");
+  await expect(form.getByRole("button", { name: "Lägg till" })).toBeEnabled();
+});

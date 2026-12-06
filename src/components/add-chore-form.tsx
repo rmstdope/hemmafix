@@ -11,7 +11,7 @@ import { DEFAULT_COINS } from "@/lib/coins";
 import { CHORE_TEMPLATES, findTemplate } from "@/lib/chore-templates";
 import type { CooldownUnit } from "@/lib/cooldown";
 import type { RecurrenceUnit } from "@/lib/recurrence";
-import { addRoutineButtonLabel, routineAddedNotice } from "@/lib/routine-texts";
+import { addRoutineButtonLabel, routineAddedNotice, SAVE_FAILED } from "@/lib/routine-texts";
 import { cn } from "@/lib/utils";
 import { CoinBadge } from "./coin-badge";
 import { CoinStepper } from "./coin-stepper";
@@ -86,7 +86,10 @@ export function AddChoreForm({
   const [draft, setDraft] = useState<Draft>(() => empty());
   const [, action, pending] = useActionState<ActionState, FormData>(async (prev, formData) => {
     const isRoutine = formData.get("mode") === "routine";
-    const result = isRoutine ? await addRoutine(prev, formData) : await createChore(prev, formData);
+    // A request that never gets an answer (no connection) is a failed save, not a page error.
+    const result: ActionState = await (isRoutine ? addRoutine(prev, formData) : createChore(prev, formData)).catch(
+      () => ({ ok: false, error: SAVE_FAILED }),
+    );
     if (result.ok) {
       toast.success(isRoutine ? routineAddedNotice(result.count ?? 0) : "Uppgiften är tillagd");
       onClose();
