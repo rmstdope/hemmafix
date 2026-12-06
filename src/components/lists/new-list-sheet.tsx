@@ -49,7 +49,7 @@ export function NewListSheet({
           <SharingPicker value={sharing} onChange={setSharing} choices={choices} />
         </div>
         <div className="mt-4 flex justify-end">
-          <button type="submit" disabled={pending} className="h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">
+          <button type="submit" aria-disabled={pending} className="h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground aria-disabled:opacity-50">
             Skapa
           </button>
         </div>

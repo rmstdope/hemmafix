@@ -201,10 +201,12 @@ test("Välj dag… opens the device's picker, from today for a late chore and el
   await expect(dateField(page, "Dammsuga")).toHaveValue("");
   await expect(item(page, "Dammsuga").getByText("Skjut upp")).toBeVisible();
 
-  // A picker that lets a day through anyway moves nothing.
+  // A picker that lets a day through anyway moves nothing, and the app says so in Swedish.
   await dateField(page, "Dammsuga").fill(inDays(-1));
   await expect(item(page, "Dammsuga").getByText("Skjut upp")).toBeVisible();
+  await expect(notice(page, "Välj en dag från och med idag.")).toBeVisible();
   await expect(notice(page, "flyttad")).toHaveCount(0);
+  expect(await dueDateOf("Dammsuga")).toBe(inDays(-2));
 
   await dateField(page, "Dammsuga").fill(inDays(10));
   await expect(notice(page, moved("Dammsuga", 10))).toBeVisible();
@@ -214,6 +216,9 @@ test("Välj dag… opens the device's picker, from today for a late chore and el
   await tab(page, "Senare").click();
   await more(page, "Byta").click();
   await expect(dateField(page, "Byta")).toHaveAttribute("min", inDays(6));
+  await dateField(page, "Byta").fill(inDays(5));
+  await expect(notice(page, `Välj en dag från och med ${formatShortDay(inDays(6))}.`)).toBeVisible();
+  expect(await dueDateOf("Byta")).toBe(inDays(5));
 });
 
 test("the four buttons share a 300 px row and stay narrow on a wide window", { tag: RUN_ONCE }, async ({
