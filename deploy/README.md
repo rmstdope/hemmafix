@@ -21,7 +21,8 @@ miljövariabler) kräver en separat granskad procedur. Vanliga releaser byter ba
 ## CI och publicering
 
 `.github/workflows/ci.yml` körs på varje PR och push till `main`, med ett undantag för ändringar
-som bara rör `docs/` (skisser och dokument):
+som bara rör `docs/` (skisser och dokument), `.cerebro/requirements.md` (kravlistan) eller
+`.cerebro/test-architecture.md` (testarkitekturen):
 
 - En sådan **PR** får sina tre obligatoriska kontroller (`checks`, `e2e`, `production-image`)
   gröna utan att något körs: jobben startar men hoppar över sina steg (`scripts/ci-needed.sh`).

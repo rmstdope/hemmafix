@@ -3,7 +3,8 @@
 # in a browser, split into shards that run side by side. Main publishes only the exact image that
 # passed the smoke test, plus the deployment manifest rmstdope-infra reads (artifact `deployment-manifest`).
 #
-# Changes under docs/ only need none of that. A push to main starts no run, because
+# Changes only under docs/ or to .cerebro/requirements.md and .cerebro/test-architecture.md need
+# none of that. A push to main starts no run, because
 # rmstdope-infra takes the latest successful run and requires its manifest. A pull request still
 # runs the jobs, so that the three required checks report, but each skips its steps
 # (scripts/ci-needed.sh).
@@ -13,7 +14,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    paths-ignore: ["docs/**"]
+    paths-ignore: ["docs/**", ".cerebro/requirements.md", ".cerebro/test-architecture.md"]
 
 permissions:
   contents: read

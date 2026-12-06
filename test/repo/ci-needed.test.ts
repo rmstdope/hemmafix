@@ -82,7 +82,43 @@ describe("REL-3: whether a pull request needs CI", () => {
     expect(ciNeeded()).toEqual(skip);
   });
 
-  it.each(["src/new.ts", "README.md", ".github/workflows/ci.yml", "docs-x/a.md", "src/docs/a.md"])(
+  it.each([".cerebro/requirements.md", ".cerebro/test-architecture.md"])(
+    "skips it when only %s changes",
+    (path) => {
+      mergeOf(() => write(path));
+      expect(ciNeeded()).toEqual(skip);
+    },
+  );
+
+  it("skips it when both lists and docs/ change together", () => {
+    mergeOf(() => {
+      write(".cerebro/requirements.md");
+      write(".cerebro/test-architecture.md");
+      write("docs/ui/mockup.html");
+    });
+    expect(ciNeeded()).toEqual(skip);
+  });
+
+  it("runs it when a list and anything else change together", () => {
+    mergeOf(() => {
+      write(".cerebro/requirements.md");
+      write("src/new.ts");
+    });
+    expect(ciNeeded()).toEqual(run);
+  });
+
+  it.each([
+    "src/new.ts",
+    "README.md",
+    ".github/workflows/ci.yml",
+    "docs-x/a.md",
+    "src/docs/a.md",
+    ".cerebro/project.conf",
+    ".cerebro/traps.md",
+    "requirements.md",
+    "src/.cerebro/requirements.md",
+    ".cerebro/requirements.md.sh",
+  ])(
     "runs it for a change to %s",
     (path) => {
       mergeOf(() => write(path));
