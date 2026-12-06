@@ -45,7 +45,7 @@ export function PostponeLine({
         const day = input.value;
         input.value = "";
         if (!day) return;
-        // No `min` on the field: the browser would refuse an earlier day in its own language.
+        // Not every phone's picker honours `min`: the app then answers in Swedish itself.
         if (day >= first) choose(day);
         else toast.error(`Välj en dag från och med ${first === today ? "idag" : formatShortDay(first)}.`);
       };
@@ -85,6 +85,7 @@ export function PostponeLine({
           <input
             ref={listen}
             type="date"
+            min={first}
             tabIndex={-1}
             aria-hidden
             className="absolute inset-0 size-full cursor-pointer opacity-0"
