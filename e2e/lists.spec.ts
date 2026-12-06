@@ -467,11 +467,9 @@ test("the footer buttons of a list window show the focus ring when reached by ke
   await newList(page).click();
   const dialog = page.getByRole("dialog", { name: "Ny lista" });
   await dialog.getByRole("textbox", { name: "Namn" }).fill("Inköp");
-  const ringOf = (name: string) => dialog.getByRole("button", { name }).evaluate((el) => getComputedStyle(el).boxShadow);
   // A key press puts the page in keyboard mode, so a focused button matches :focus-visible.
   await page.keyboard.press("Tab");
-  for (const name of ["Skapa"]) {
-    await dialog.getByRole("button", { name }).focus();
-    expect(await ringOf(name), `${name} has a focus ring`).not.toBe("none");
-  }
+  const skapa = dialog.getByRole("button", { name: "Skapa" });
+  await skapa.focus();
+  expect(await skapa.evaluate((el) => getComputedStyle(el).boxShadow), "Skapa has a focus ring").not.toBe("none");
 });
