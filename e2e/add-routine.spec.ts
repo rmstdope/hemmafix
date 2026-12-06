@@ -62,18 +62,6 @@ test("flipping the switch keeps what was filled in, and the titles as they were 
   await expect(form.getByRole("textbox", { name: "Titel" })).toHaveValue("Egen sak");
 });
 
-test("a home without routines points to Hemmet", async ({ page, context }) => {
-  await logIn(context, "anna", "adult");
-  await seedRooms("Badrum");
-  await page.goto("/");
-  await db.delete(routine);
-  const form = await openForm(page);
-  await form.getByText("En rutin", { exact: true }).click();
-  await expect(form.getByText("Inga rutiner ännu.")).toBeVisible();
-  await form.getByRole("link", { name: "Skapa en rutin" }).click();
-  await expect(page).toHaveURL(/\/hemmet#routines-heading$/);
-});
-
 test("following Skapa en rutin scrolls Hemmet to Rutiner", async ({ page, context }) => {
   await logIn(context, "anna", "adult");
   // Enough rooms that Rutiner is below the fold on phone and desktop.
@@ -83,6 +71,7 @@ test("following Skapa en rutin scrolls Hemmet to Rutiner", async ({ page, contex
   const form = await openForm(page);
   await form.getByText("En rutin", { exact: true }).click();
   await form.getByRole("link", { name: "Skapa en rutin" }).click();
+  await expect(page).toHaveURL(/\/hemmet#routines-heading$/);
   await expect(page.getByRole("heading", { name: "Rutiner" })).toBeInViewport();
 });
 

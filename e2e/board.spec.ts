@@ -42,7 +42,15 @@ test("someone who is no longer on the allowlist is logged out at once", { tag: R
 test("an adult in a home without rooms is asked to add rooms first", async ({ page, context }) => {
   await logIn(context, "anna", "adult");
   await page.goto("/");
-  await page.getByRole("button", { name: "Ny uppgift" }).click();
+  const plus = page.getByRole("button", { name: "Ny uppgift" });
+  await plus.click();
+  const dialog = page.getByRole("dialog", { name: "Ny uppgift" });
+  await expect(dialog.getByText("Varje uppgift hör till ett rum. Lägg till hemmets rum först.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Avbryt" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(plus).toBeFocused();
+
+  await plus.click();
   await page.getByRole("link", { name: "Lägg till rum" }).click();
   await expect(page.getByRole("heading", { name: "Hemmet" })).toBeVisible();
 });
