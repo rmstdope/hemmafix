@@ -4,13 +4,15 @@ import { useActionState, useState } from "react";
 import { toast } from "sonner";
 import { editChore, type ActionState } from "@/app/actions";
 import { Form } from "@/components/form";
-import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/pending-button";
+import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { closeWithSaved } from "@/components/close-with-saved";
 import { submitKeepingValues } from "@/components/submit-keeping-values";
 import { DEFAULT_COINS } from "@/lib/coins";
 import type { Cooldown } from "@/lib/cooldown";
 import type { Recurrence, RecurrenceUnit } from "@/lib/recurrence";
+import { SAVE_FAILED } from "@/lib/routine-texts";
 import { CoinStepper } from "./coin-stepper";
 import { fieldClass } from "./field-class";
 import { KindSwitch, type TaskKind } from "./kind-switch";
@@ -57,7 +59,8 @@ export function EditChoreForm({
   const [roomId, setRoomId] = useState(task.roomId ?? "");
   const [coins, setCoins] = useState(task.coins ?? DEFAULT_COINS);
   const [, action, pending] = useActionState<ActionState, FormData>(async (prev, formData) => {
-    const result = await editChore(task.id, prev, formData);
+    // A request that never gets an answer (no connection) is a failed save, not a page error.
+    const result = await editChore(task.id, prev, formData).catch(() => ({ ok: false, error: SAVE_FAILED }));
     if (result.ok) {
       toast.success("Uppgiften är ändrad");
       closeWithSaved(onDone);
@@ -124,12 +127,12 @@ export function EditChoreForm({
       <CoinStepper name="coins" value={coins} onChange={setCoins} />
 
       <div className="flex gap-2">
-        <Button type="submit" className="h-11 flex-1" disabled={pending}>
+        <PendingButton pending={pending} type="submit" className={buttonVariants({ className: "h-11 flex-1" })}>
           Spara
-        </Button>
-        <Button type="button" variant="ghost" className="h-11" onClick={onDone}>
+        </PendingButton>
+        <PendingButton pending={pending} type="button" className={buttonVariants({ variant: "ghost", className: "h-11" })} onClick={onDone}>
           Avbryt
-        </Button>
+        </PendingButton>
       </div>
     </Form>
   );

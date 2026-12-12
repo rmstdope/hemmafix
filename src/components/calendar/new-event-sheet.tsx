@@ -4,8 +4,9 @@ import { useRef, useState, type RefObject } from "react";
 import { toast } from "sonner";
 import { addCalendarEvent } from "@/app/actions";
 import { Form } from "@/components/form";
+import { PendingButton } from "@/components/pending-button";
 import { Sheet } from "@/components/sheet";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import type { CalendarView } from "@/lib/calendar";
 import type { EventDraft } from "@/lib/event-draft";
 import { changesBetween, endsBeforeStart, isComplete, movedEnd, normalized, type EventForm } from "@/lib/event-form";
@@ -41,6 +42,7 @@ export function NewEventSheet({
   const [pending, setPending] = useState(false);
   const [tried, setTried] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
   /** The last whole time, whose length Slutar keeps when Börjar moves. */
   const kept = useRef<EventForm>(whole(startValues) ? startValues : initial);
   /** What had focus when a box opened, which gets it back. */
@@ -76,6 +78,8 @@ export function NewEventSheet({
     const title = values.title.trim();
     if (!title) return titleRef.current?.focus();
     if (!whole(values)) return;
+    // Sent with Enter from a field, which greys out and would drop the focus to the page.
+    addRef.current?.focus();
     setPending(true);
     const { allDay, startDate, startTime, endDate, endTime, repeat, location, notes } = normalized(values);
     // An all-day event's times are not used, and may be half typed.
@@ -135,12 +139,12 @@ export function NewEventSheet({
           </fieldset>
           {/* Stays in view while the form scrolls. */}
           <div className="sticky bottom-0 -mx-4 mt-4 -mb-4 flex justify-end gap-2 border-t bg-background p-4">
-            <Button type="button" variant="outline" className="h-11 px-4" disabled={pending} onClick={leave}>
+            <PendingButton pending={pending} type="button" className={buttonVariants({ variant: "outline", className: "h-11 px-4" })} onClick={leave}>
               Avbryt
-            </Button>
-            <Button type="submit" className="h-11 px-4" disabled={pending}>
-              {pending ? "Lägger till…" : "Lägg till"}
-            </Button>
+            </PendingButton>
+            <PendingButton pending={pending} ref={addRef} type="submit" className={buttonVariants({ className: "h-11 px-4" })}>
+              Lägg till
+            </PendingButton>
           </div>
         </Form>
       </Sheet>

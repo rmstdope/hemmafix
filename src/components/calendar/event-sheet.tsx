@@ -4,8 +4,9 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode, type 
 import { toast } from "sonner";
 import { changeCalendarEvent, removeCalendarEvent } from "@/app/actions";
 import { Form } from "@/components/form";
+import { PendingButton } from "@/components/pending-button";
 import { Sheet } from "@/components/sheet";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { calendarLinkRequest, type CalendarAction, type CalendarView } from "@/lib/calendar";
 import { mapLink, type EventDetails, type EventGuest, type OpenSheet } from "@/lib/event-details";
@@ -64,6 +65,7 @@ export function EventSheet({
   const [pending, setPending] = useState(false);
 
   const titleRef = useRef<HTMLInputElement>(null);
+  const saveRef = useRef<HTMLButtonElement>(null);
   const editRef = useRef<HTMLButtonElement>(null);
   /** What had focus when a box opened, which gets it back. */
   const beforeBox = useRef<HTMLElement | null>(null);
@@ -152,6 +154,8 @@ export function EventSheet({
   const submit = () => {
     if (!form || pending || !isComplete(form.values) || endsBeforeStart(form.values)) return;
     if (!changed) return setForm(null);
+    // Sent with Enter from a field, which greys out and would drop the focus to the page.
+    saveRef.current?.focus();
     if (repeats || details.guestMail) return ask("save");
     void save();
   };
@@ -210,12 +214,12 @@ export function EventSheet({
               </fieldset>
               {/* Stays in view while the form scrolls. */}
               <div className="sticky bottom-0 -mx-4 mt-4 -mb-4 flex justify-end gap-2 border-t bg-background p-4">
-                <Button type="button" variant="outline" className="h-11 px-4" disabled={pending} onClick={leave}>
+                <PendingButton pending={pending} type="button" className={buttonVariants({ variant: "outline", className: "h-11 px-4" })} onClick={leave}>
                   Avbryt
-                </Button>
-                <Button type="submit" className="h-11 px-4" disabled={pending}>
-                  {pending && box === null ? "Sparar…" : "Spara"}
-                </Button>
+                </PendingButton>
+                <PendingButton pending={pending} ref={saveRef} type="submit" className={buttonVariants({ className: "h-11 px-4" })}>
+                  Spara
+                </PendingButton>
               </div>
             </Form>
           ) : (

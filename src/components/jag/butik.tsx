@@ -7,12 +7,14 @@ import { addReward, buyReward, cancelPurchase, deleteReward, updateReward } from
 import { closeWithSaved } from "@/components/close-with-saved";
 import { useOfferCelebrations } from "@/components/coin-shower";
 import { Form } from "@/components/form";
+import { PendingButton } from "@/components/pending-button";
 import { Sheet } from "@/components/sheet";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatCoins } from "@/lib/coins";
 import { debtCardText, debtCardTitle } from "@/lib/debt";
 import { buyText, coinsLeftText, givenWhen, PRICE_ERROR, purchasedWhen } from "@/lib/rewards";
+import { SAVE_FAILED } from "@/lib/routine-texts";
 import { cn } from "@/lib/utils";
 import type { PurchaseView, RewardView } from "@/server/rewards";
 
@@ -193,7 +195,7 @@ function BuySheet({
   const offerCelebrations = useOfferCelebrations();
   const short = balance < reward.price;
   return (
-    <Sheet title={`Köpa ${reward.name}?`} onClose={onClose} returnFocusTo={returnFocusTo} focusRef={buy}>
+    <Sheet title={`Köpa ${reward.name}?`} onClose={() => !pending && onClose()} returnFocusTo={returnFocusTo} focusRef={buy}>
       {!short && <p className="mb-4">{buyText(reward.price, balance)}</p>}
       {(error ?? (short ? NOT_ENOUGH : null)) && (
         <p role="alert" className="mb-3 text-sm text-destructive">
@@ -201,13 +203,20 @@ function BuySheet({
         </p>
       )}
       <div className="flex flex-col gap-2">
-        <Button
+        <PendingButton
+          pending={pending}
+          type="button"
           ref={buy}
-          className="min-h-11"
-          disabled={pending || short}
+          className={buttonVariants({ className: "min-h-11" })}
+          disabled={short && !pending}
           onClick={() =>
             startTransition(async () => {
-              const result = await buyReward(reward.id);
+              const result = await buyReward(reward.id).catch(() => null);
+              // No answer: the sheet stays, to press Köp again.
+              if (!result) {
+                toast.error(SAVE_FAILED);
+                return;
+              }
               if (result.ok) {
                 if (result.report) offerCelebrations(result.report);
                 return onClose();
@@ -221,10 +230,10 @@ function BuySheet({
           }
         >
           Köp för {formatCoins(reward.price)} mynt
-        </Button>
-        <Button variant="outline" className="min-h-11" onClick={onClose}>
+        </PendingButton>
+        <PendingButton pending={pending} type="button" className={buttonVariants({ variant: "outline", className: "min-h-11" })} onClick={onClose}>
           Avbryt
-        </Button>
+        </PendingButton>
       </div>
     </Sheet>
   );
@@ -246,6 +255,10 @@ function RewardSheet({
   const [pending, startTransition] = useTransition();
   const router = useRouter();
 
+  /** Runs a save; a request that never gets an answer leaves the form as it was. */
+  const send = (run: () => Promise<{ ok: boolean; error?: string }>) =>
+    startTransition(async () => finish(await run().catch(() => ({ ok: false, error: SAVE_FAILED }))));
+
   const finish = (result: { ok: boolean; error?: string }) => {
     if (result.ok) return closeWithSaved(onClose);
     if (result.error === NAME_ERROR) setErrors({ name: NAME_ERROR });
@@ -260,15 +273,13 @@ function RewardSheet({
   };
 
   return (
-    <Sheet title={reward ? "Ändra belöning" : "Ny belöning"} onClose={onClose} returnFocusTo={returnFocusTo} focusRef={nameRef}>
+    <Sheet title={reward ? "Ändra belöning" : "Ny belöning"} onClose={() => !pending && onClose()} returnFocusTo={returnFocusTo} focusRef={nameRef}>
       <Form
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
           setErrors({});
-          startTransition(async () => {
-            finish(await (reward ? updateReward(reward.id, { name, price }) : addReward({ name, price })));
-          });
+          send(() => (reward ? updateReward(reward.id, { name, price }) : addReward({ name, price })));
         }}
       >
         <label className="block space-y-1 text-sm">
@@ -307,23 +318,22 @@ function RewardSheet({
           )}
         </label>
         <div className="flex flex-col gap-2 pt-1">
-          <Button type="submit" className="min-h-11" disabled={pending}>
+          <PendingButton pending={pending} type="submit" className={buttonVariants({ className: "min-h-11" })}>
             {reward ? "Spara" : "Lägg till"}
-          </Button>
+          </PendingButton>
           {reward && (
-            <Button
+            <PendingButton
+              pending={pending}
               type="button"
-              variant="destructive"
-              className="min-h-11"
-              disabled={pending}
-              onClick={() => startTransition(async () => finish(await deleteReward(reward.id)))}
+              className={buttonVariants({ variant: "destructive", className: "min-h-11" })}
+              onClick={() => send(() => deleteReward(reward.id))}
             >
               Ta bort belöning
-            </Button>
+            </PendingButton>
           )}
-          <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
+          <PendingButton pending={pending} type="button" className={buttonVariants({ variant: "outline", className: "min-h-11" })} onClick={onClose}>
             Avbryt
-          </Button>
+          </PendingButton>
         </div>
       </Form>
     </Sheet>
