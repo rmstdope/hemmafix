@@ -1,0 +1,161 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What does the button say while it saves? · Keep your place in every window while it saves</title>
+<style>
+  body{margin:0;padding:1px 8px;background:#f4f4f5}
+  .ux-page{max-width:980px;margin:14px auto 30px;background:#fff;border:1px solid #e4e4e7;border-radius:10px}
+  .ux-head,.ux-tabs,.ux-intro{font-family:system-ui,-apple-system,sans-serif;line-height:normal;text-align:left;color:#18181b}
+  .ux-head{padding:14px 16px 0}
+  .ux-work{font-size:12px;color:#71717a;text-transform:uppercase;letter-spacing:.04em}
+  .ux-heading{margin:2px 0 10px;font-size:19px}
+  .ux-tabrow{position:relative}
+  .ux-tabrow::before,.ux-tabrow::after{content:"";position:absolute;top:0;bottom:1px;width:44px;pointer-events:none;opacity:0}
+  .ux-tabrow::before{left:0;background:linear-gradient(to left,rgba(255,255,255,0),#fff)}
+  .ux-tabrow::after{right:0;background:linear-gradient(to right,rgba(255,255,255,0),#fff)}
+  .ux-tabrow.ux-more-left::before,.ux-tabrow.ux-more-right::after{opacity:1}
+  .ux-tabs{display:flex;gap:4px;border-bottom:1px solid #e4e4e7;padding:0 16px;overflow-x:auto}
+  .ux-tab{flex:none;border:0;border-radius:0;background:none;margin:0;font:inherit;font-size:14px;padding:8px 12px;color:#52525b;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+  .ux-tab[aria-selected="true"]{color:#18181b;border-bottom-color:#7c3aed;font-weight:600}
+  .ux-tag{display:inline-block;font-size:11px;border-radius:999px;padding:1px 7px;margin-left:6px;font-weight:600}
+  .ux-rec{background:#ede9fe;color:#5b21b6}
+  .ux-agreed{background:#dcfce7;color:#166534}
+  .ux-panel[hidden]{display:none!important}
+  .ux-intro{padding:12px 16px 4px}
+  .ux-name{margin:0;font-size:16px}
+  .ux-cost{margin:3px 0 0;font-size:13px;color:#52525b}
+  .ux-why{margin:3px 0 0;font-size:13px;color:#5b21b6}
+  .ux-draw{padding:12px 16px 16px}
+</style></head><body>
+
+<style>
+.w{display:flex;flex-wrap:wrap;gap:16px;font-family:system-ui,sans-serif}
+.win{width:300px;max-width:100%;box-sizing:border-box;background:#fff;border:1px solid #ddd;border-radius:16px;padding:16px;box-shadow:0 4px 16px #0002;position:relative}
+.win h4{margin:0 0 10px;font-size:17px}
+.cap{font-size:12px;color:#666;margin:0 0 6px}
+.in{height:40px;border:1px solid #ccc;border-radius:8px;padding:0 10px;display:flex;align-items:center;font-size:14px;margin-top:8px}
+.grey{background:#f3f3f3;color:#999}
+.ft{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.col{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.row{display:flex;gap:8px;margin-top:8px}
+.b{height:40px;border-radius:12px;padding:0 14px;font-weight:600;font-size:14px;display:flex;align-items:center;justify-content:center;border:1px solid #ccc;background:#fff;box-sizing:border-box}
+.p{background:#1f6f5c;color:#fff;border-color:#1f6f5c}
+.fade{opacity:.5}
+.ring{outline:3px solid #4a90e2;outline-offset:2px}
+.x{position:absolute;top:12px;right:14px;color:#888}
+.grow{flex:1}
+.sky{width:300px;max-width:100%;box-sizing:border-box;background:#dbeafe;border-radius:16px;padding:12px}
+.sky .in{background:#fff;margin:0;flex:1}
+.say{font-family:system-ui,sans-serif;font-size:13px;color:#333;margin-top:14px;max-width:640px}
+</style>
+<div class="ux-page">
+<header class="ux-head">
+<div class="ux-work">Keep your place in every window while it saves</div>
+<h1 class="ux-heading">What does the button say while it saves?</h1>
+</header>
+<div class="ux-tabrow"><div class="ux-tabs" role="tablist">
+<button type="button" class="ux-tab" role="tab" data-ux-tab="A" id="ux-tab-A" aria-controls="ux-panel-A" aria-selected="true" tabindex="0">A — Faded, no word — as in Listor<span class="ux-tag ux-rec">Recommended</span><span class="ux-tag ux-agreed">Agreed</span></button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="B" id="ux-tab-B" aria-controls="ux-panel-B" aria-selected="false" tabindex="-1">B — Faded, Kalender keeps its words</button>
+</div></div>
+<section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+<div class="ux-intro">
+<h2 class="ux-name">A — Faded, no word — as in Listor<span class="ux-tag ux-rec">Recommended</span><span class="ux-tag ux-agreed">Agreed</span></h2>
+<p class="ux-cost">Kalender&#39;s two windows stop saying &quot;Lägger till…&quot; and &quot;Sparar…&quot;.</p>
+<p class="ux-why">Recommended: One rule everywhere, the one the team already chose for Listor: nobody has to learn which windows talk while they save.</p>
+</div>
+<div class="ux-draw">
+<div class="w">
+ <div><p class="cap">Ny händelse, while Lägg till runs</p>
+  <div class="win"><span class="x">✕</span><h4>Ny händelse</h4><div class="in grey">Tandläkare</div><div class="in grey">tis 15 dec, 14:00</div>
+  <div class="ft"><span class="b fade">Avbryt</span><span class="b p fade ring">Lägg till</span></div></div></div>
+ <div><p class="cap">Kalender, Ändra, while Spara runs</p>
+  <div class="win"><span class="x">✕</span><h4>Tandläkare</h4><div class="in grey">tis 15 dec, 15:00</div>
+  <div class="ft"><span class="b fade">Avbryt</span><span class="b p fade ring">Spara</span></div></div></div>
+ <div><p class="cap">Ny uppgift, while Lägg till runs</p>
+  <div class="win"><h4>Ny uppgift</h4><div class="in">Dammsuga</div>
+  <div class="col"><span class="b p fade ring">Lägg till</span></div></div></div>
+ <div><p class="cap">Butiken, while Köp runs</p>
+  <div class="win"><span class="x">✕</span><h4>Köpa Glass?</h4><p style="margin:0;font-size:14px">Den kostar 20 mynt. Du har 35.</p>
+  <div class="col"><span class="b p fade ring">Köp för 20 mynt</span><span class="b">Avbryt</span></div></div></div>
+ <div><p class="cap">Hemmet, while Spara runs</p>
+  <div class="sky"><div class="row" style="margin:0"><div class="in">Villa Kurelid</div><span class="b p fade ring">Spara</span></div></div></div>
+</div>
+<p class="say">The pressed button fades to half and keeps its blue ring; its word does not change. Avbryt fades with it where there is one. Pressing again does nothing until the save is done. If it fails, the message shows as today, the window stays as it was, and the button is back at full strength with the ring still on it: press it again to retry.</p>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">B — Faded, Kalender keeps its words</h2>
+<p class="ux-cost">Two rules: Kalender says what it is doing, every other window is silent.</p>
+</div>
+<div class="ux-draw">
+<div class="w">
+ <div><p class="cap">Ny händelse, while Lägg till runs</p>
+  <div class="win"><span class="x">✕</span><h4>Ny händelse</h4><div class="in grey">Tandläkare</div><div class="in grey">tis 15 dec, 14:00</div>
+  <div class="ft"><span class="b fade">Avbryt</span><span class="b p fade ring">Lägger till…</span></div></div></div>
+ <div><p class="cap">Kalender, Ändra, while Spara runs</p>
+  <div class="win"><span class="x">✕</span><h4>Tandläkare</h4><div class="in grey">tis 15 dec, 15:00</div>
+  <div class="ft"><span class="b fade">Avbryt</span><span class="b p fade ring">Sparar…</span></div></div></div>
+ <div><p class="cap">Ny uppgift, while Lägg till runs</p>
+  <div class="win"><h4>Ny uppgift</h4><div class="in">Dammsuga</div>
+  <div class="col"><span class="b p fade ring">Lägg till</span></div></div></div>
+ <div><p class="cap">Butiken, while Köp runs</p>
+  <div class="win"><span class="x">✕</span><h4>Köpa Glass?</h4><p style="margin:0;font-size:14px">Den kostar 20 mynt. Du har 35.</p>
+  <div class="col"><span class="b p fade ring">Köp för 20 mynt</span><span class="b">Avbryt</span></div></div></div>
+ <div><p class="cap">Hemmet, while Spara runs</p>
+  <div class="sky"><div class="row" style="margin:0"><div class="in">Villa Kurelid</div><span class="b p fade ring">Spara</span></div></div></div>
+</div>
+<p class="say">As A, but Kalender's buttons keep the words they say today while saving: "Lägger till…" and "Sparar…". Every other window keeps its word.</p>
+</div>
+</section>
+</div>
+<script>
+// Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+(function(){
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'));
+  if (!tabs.length) return;
+  var row = tabs[0].parentNode, wrap = row.parentNode;
+  function selected(){ return tabs.findIndex(function(t){ return t.getAttribute('aria-selected') === 'true'; }); }
+  // A faded edge on whichever side has tabs out of view.
+  function fade(){
+    wrap.classList.toggle('ux-more-left', row.scrollLeft > 1);
+    wrap.classList.toggle('ux-more-right', row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+  }
+  // Scrolls the row alone: scrollIntoView would move the page too.
+  function reveal(tab){
+    var t = tab.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16;
+    else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16;
+    fade();
+  }
+  function select(i){
+    tabs.forEach(function(t, n){
+      t.setAttribute('aria-selected', n === i ? 'true' : 'false');
+      t.tabIndex = n === i ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i;
+    });
+    reveal(tabs[i]);
+  }
+  tabs.forEach(function(t, i){ t.addEventListener('click', function(){ select(i); }); });
+  document.addEventListener('keydown', function(e){
+    var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+    if (e.target.closest && e.target.closest('.ux-draw')) return;
+    e.preventDefault();
+    var focused = tabs.indexOf(document.activeElement) >= 0;
+    var i = (selected() + step + tabs.length) % tabs.length;
+    select(i);
+    if (focused) tabs[i].focus({preventScroll: true});
+  });
+  row.addEventListener('scroll', fade);
+  window.addEventListener('resize', fade);
+  window.addEventListener('load', function(){ reveal(tabs[selected()]); });
+  reveal(tabs[selected()]);
+})();
+</script></body></html>
