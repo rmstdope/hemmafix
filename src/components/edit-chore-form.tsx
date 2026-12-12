@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { editChore, type ActionState } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { closeWithSaved } from "@/components/close-with-saved";
 import { submitKeepingValues } from "@/components/submit-keeping-values";
 import { DEFAULT_COINS } from "@/lib/coins";
 import type { Cooldown } from "@/lib/cooldown";
@@ -58,7 +59,7 @@ export function EditChoreForm({
     const result = await editChore(task.id, prev, formData);
     if (result.ok) {
       toast.success("Uppgiften är ändrad");
-      onDone();
+      closeWithSaved(onDone);
     } else if (result.error) {
       toast.error(result.error);
     }
