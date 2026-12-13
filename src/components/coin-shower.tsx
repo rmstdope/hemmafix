@@ -16,9 +16,9 @@ import { FLIGHT_MS, flightPoint, flightScale, STAGGER_MS, type Point } from "@/l
 import { initialTally, isFinished, SHOWER_COINS, tallyReducer } from "@/lib/coin-tally";
 import { coinsLabel, formatCoins } from "@/lib/coins";
 import { openChest } from "@/app/actions";
+import { attempt } from "@/components/attempt";
 import { withStreakBonus } from "@/lib/streak";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
 import { BADGE_COINS, BADGES } from "@/lib/badges";
 import { badgeAnnouncement, levelAnnouncement } from "@/lib/celebrations";
 import { CelebrationCard } from "./celebration-card";
@@ -278,15 +278,7 @@ export function CoinShowerProvider({ children }: { children: ReactNode }) {
         list?.focus({ preventScroll: true });
       }, 0);
       const shower = start(origin, chest.coins, false);
-      openChest(chest.id).then(
-        (result) => {
-          if (result.error) {
-            shower.failed();
-            toast.error(result.error);
-          } else shower.saved();
-        },
-        () => shower.failed(),
-      );
+      void attempt(() => openChest(chest.id)).then((ok) => (ok ? shower.saved() : shower.failed()));
     },
     [chest, start],
   );

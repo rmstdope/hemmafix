@@ -11,6 +11,8 @@ import type { CalendarView } from "@/lib/calendar";
 import type { EventDraft } from "@/lib/event-draft";
 import { changesBetween, endsBeforeStart, isComplete, movedEnd, normalized, type EventForm } from "@/lib/event-form";
 import { SAVE_FAILED } from "@/lib/routine-texts";
+import { answerOr } from "@/components/attempt";
+import { useRegainFocus } from "@/components/refocus";
 import type { CalendarWriteResult } from "@/server/calendar-write";
 import { DiscardNewBox, PermissionBox } from "./event-boxes";
 import { EventFormFields } from "./event-form-fields";
@@ -41,8 +43,8 @@ export function NewEventSheet({
   const [box, setBox] = useState<"discard" | "permission" | null>(null);
   const [pending, setPending] = useState(false);
   const [tried, setTried] = useState(false);
+  const regainFocus = useRegainFocus(pending);
   const titleRef = useRef<HTMLInputElement>(null);
-  const addRef = useRef<HTMLButtonElement>(null);
   /** The last whole time, whose length Slutar keeps when Börjar moves. */
   const kept = useRef<EventForm>(whole(startValues) ? startValues : initial);
   /** What had focus when a box opened, which gets it back. */
@@ -78,22 +80,17 @@ export function NewEventSheet({
     const title = values.title.trim();
     if (!title) return titleRef.current?.focus();
     if (!whole(values)) return;
-    // Sent with Enter from a field, which greys out and would drop the focus to the page.
-    addRef.current?.focus();
+    // Saving disables the fields, which drops focus from the one Enter was pressed in.
+    const pressed = document.activeElement;
     setPending(true);
     const { allDay, startDate, startTime, endDate, endTime, repeat, location, notes } = normalized(values);
     // An all-day event's times are not used, and may be half typed.
     const times = allDay ? { startTime: "12:00", endTime: "13:00" } : { startTime, endTime };
-    const answer = await addCalendarEvent({
-      title,
-      allDay,
-      startDate,
-      endDate,
-      ...times,
-      repeat,
-      location,
-      notes,
-    }).catch((): CalendarWriteResult => ({ result: "failed" }));
+    const answer = await answerOr<CalendarWriteResult>(
+      () => addCalendarEvent({ title, allDay, startDate, endDate, ...times, repeat, location, notes }),
+      { result: "failed" },
+    );
+    if (answer.result === "failed") regainFocus(pressed);
     setPending(false);
     if (answer.result === "added") return onAdded({ ...answer, title });
     if (answer.result === "needs-permission") {
@@ -142,7 +139,7 @@ export function NewEventSheet({
             <PendingButton pending={pending} type="button" className={buttonVariants({ variant: "outline", className: "h-11 px-4" })} onClick={leave}>
               Avbryt
             </PendingButton>
-            <PendingButton pending={pending} ref={addRef} type="submit" className={buttonVariants({ className: "h-11 px-4" })}>
+            <PendingButton pending={pending} type="submit" className={buttonVariants({ className: "h-11 px-4" })}>
               Lägg till
             </PendingButton>
           </div>

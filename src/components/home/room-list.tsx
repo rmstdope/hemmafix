@@ -1,9 +1,9 @@
 "use client";
 
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useActionState, useRef, useState, useTransition } from "react";
-import { toast } from "sonner";
-import { addRoom, deleteRoom, renameRoom, type ActionState } from "@/app/actions";
+import { useRef, useState, useTransition } from "react";
+import { addRoom, deleteRoom, renameRoom } from "@/app/actions";
+import { attempt, useSave } from "@/components/attempt";
 import { Form } from "@/components/form";
 import { PendingButton } from "@/components/pending-button";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -11,7 +11,6 @@ import { Input } from "@/components/ui/input";
 import { closeWithSaved } from "@/components/close-with-saved";
 import { submitKeepingValues } from "@/components/submit-keeping-values";
 import { ROOM_SUGGESTIONS } from "@/lib/rooms";
-import { SAVE_FAILED } from "@/lib/routine-texts";
 
 type Room = { id: string; name: string };
 
@@ -21,13 +20,7 @@ type Room = { id: string; name: string };
  */
 export function RoomList({ rooms, floorId, where = "" }: { rooms: Room[]; floorId: string; where?: string }) {
   const formRef = useRef<HTMLFormElement>(null);
-  const [, action, pending] = useActionState<ActionState, FormData>(async (prev, formData) => {
-    // A request that never gets an answer (no connection) is a failed save, not a page error.
-    const result = await addRoom(prev, formData).catch(() => ({ ok: false, error: SAVE_FAILED }));
-    if (result.ok) formRef.current?.reset();
-    else if (result.error) toast.error(result.error);
-    return result;
-  }, { ok: false });
+  const [, action, pending] = useSave(addRoom, () => formRef.current?.reset());
   const [busy, startTransition] = useTransition();
   const [editingId, setEditingId] = useState<string | null>(null);
   const suffix = where ? ` ${where}` : "";
@@ -35,19 +28,19 @@ export function RoomList({ rooms, floorId, where = "" }: { rooms: Room[]; floorI
   const taken = new Set(rooms.map((r) => r.name.toLowerCase()));
   const suggestions = ROOM_SUGGESTIONS.filter((s) => !taken.has(s.toLowerCase()));
 
-  const addSuggestion = (name: string) =>
+  const addSuggestion = (name: string) => {
+    if (busy) return;
     startTransition(async () => {
       const data = new FormData();
       data.set("name", name);
       data.set("floorId", floorId);
-      const result = await addRoom({ ok: false }, data);
-      if (result.error) toast.error(result.error);
+      await attempt(() => addRoom({ ok: false }, data));
     });
+  };
 
   const remove = (room: Room) =>
     startTransition(async () => {
-      const result = await deleteRoom(room.id);
-      if (result.error) toast.error(result.error);
+      await attempt(() => deleteRoom(room.id));
     });
 
   return (
@@ -65,9 +58,7 @@ export function RoomList({ rooms, floorId, where = "" }: { rooms: Room[]; floorI
                     e.preventDefault();
                     const name = String(new FormData(e.currentTarget).get("name") ?? "");
                     startTransition(async () => {
-                      const result = await renameRoom(r.id, name).catch(() => ({ ok: false, error: SAVE_FAILED }));
-                      if (result.error) toast.error(result.error);
-                      else closeWithSaved(() => setEditingId(null));
+                      if (await attempt(() => renameRoom(r.id, name))) closeWithSaved(() => setEditingId(null));
                     });
                   }}
                 >
@@ -116,6 +107,7 @@ export function RoomList({ rooms, floorId, where = "" }: { rooms: Room[]; floorI
                   aria-label={`Ta bort ${r.name}${suffix}`}
                   className="size-11 text-muted-foreground"
                   disabled={busy}
+                  focusableWhenDisabled
                   onClick={() => remove(r)}
                 >
                   <Trash2 />
@@ -152,9 +144,9 @@ export function RoomList({ rooms, floorId, where = "" }: { rooms: Room[]; floorI
             <button
               key={s}
               type="button"
-              disabled={busy}
+              aria-disabled={busy}
               onClick={() => addSuggestion(s)}
-              className="sky-box rounded-full border border-dashed px-3.5 py-2.5 text-sm text-muted-foreground disabled:opacity-50"
+              className="sky-box rounded-full border border-dashed px-3.5 py-2.5 text-sm text-muted-foreground aria-disabled:opacity-50"
             >
               + {s}
             </button>

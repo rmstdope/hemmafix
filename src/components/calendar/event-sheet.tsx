@@ -13,6 +13,8 @@ import { mapLink, type EventDetails, type EventGuest, type OpenSheet } from "@/l
 import { changesBetween, endsBeforeStart, isComplete, normalized, type EventForm } from "@/lib/event-form";
 import type { Scope } from "@/lib/event-writes";
 import { SAVE_FAILED } from "@/lib/routine-texts";
+import { answerOr } from "@/components/attempt";
+import { useRegainFocus } from "@/components/refocus";
 import type { CalendarWriteResult } from "@/server/calendar-write";
 import { DiscardBox, PermissionBox, RemoveBox, SaveBox } from "./event-boxes";
 import { EventFormFields } from "./event-form-fields";
@@ -63,9 +65,9 @@ export function EventSheet({
   );
   const [box, setBox] = useState<Box | null>(() => (startWith === "remove" && allowed ? "remove" : null));
   const [pending, setPending] = useState(false);
+  const regainFocus = useRegainFocus(pending);
 
   const titleRef = useRef<HTMLInputElement>(null);
-  const saveRef = useRef<HTMLButtonElement>(null);
   const editRef = useRef<HTMLButtonElement>(null);
   /** What had focus when a box opened, which gets it back. */
   const beforeBox = useRef<HTMLElement | null>(null);
@@ -113,8 +115,11 @@ export function EventSheet({
     send: () => Promise<CalendarWriteResult>,
     done: (result: Extract<CalendarWriteResult, { result: "saved" | "removed" }>) => void,
   ) {
+    // Saving disables the fields, which drops focus from the one Enter was pressed in.
+    const pressed = document.activeElement;
     setPending(true);
-    const answer = await send().catch((): CalendarWriteResult => ({ result: "failed" }));
+    const answer = await answerOr<CalendarWriteResult>(send, { result: "failed" });
+    if (answer.result === "failed") regainFocus(pressed);
     setPending(false);
     if (answer.result === "saved" || answer.result === "removed") return done(answer);
     if (answer.result === "needs-permission") {
@@ -154,8 +159,6 @@ export function EventSheet({
   const submit = () => {
     if (!form || pending || !isComplete(form.values) || endsBeforeStart(form.values)) return;
     if (!changed) return setForm(null);
-    // Sent with Enter from a field, which greys out and would drop the focus to the page.
-    saveRef.current?.focus();
     if (repeats || details.guestMail) return ask("save");
     void save();
   };
@@ -217,7 +220,7 @@ export function EventSheet({
                 <PendingButton pending={pending} type="button" className={buttonVariants({ variant: "outline", className: "h-11 px-4" })} onClick={leave}>
                   Avbryt
                 </PendingButton>
-                <PendingButton pending={pending} ref={saveRef} type="submit" className={buttonVariants({ className: "h-11 px-4" })}>
+                <PendingButton pending={pending} type="submit" className={buttonVariants({ className: "h-11 px-4" })}>
                   Spara
                 </PendingButton>
               </div>

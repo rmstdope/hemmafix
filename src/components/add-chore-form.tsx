@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
-import { addRoutine, createChore, type ActionState } from "@/app/actions";
+import { addRoutine, createChore } from "@/app/actions";
+import { useSave } from "@/components/attempt";
 import { Form } from "@/components/form";
 import { PendingButton } from "@/components/pending-button";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -13,7 +14,7 @@ import { DEFAULT_COINS } from "@/lib/coins";
 import { CHORE_TEMPLATES, findTemplate } from "@/lib/chore-templates";
 import type { CooldownUnit } from "@/lib/cooldown";
 import type { RecurrenceUnit } from "@/lib/recurrence";
-import { addRoutineButtonLabel, routineAddedNotice, SAVE_FAILED } from "@/lib/routine-texts";
+import { addRoutineButtonLabel, routineAddedNotice } from "@/lib/routine-texts";
 import { cn } from "@/lib/utils";
 import { CoinBadge } from "./coin-badge";
 import { CoinStepper } from "./coin-stepper";
@@ -86,20 +87,13 @@ export function AddChoreForm({
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState<Draft>(() => empty());
-  const [, action, pending] = useActionState<ActionState, FormData>(async (prev, formData) => {
-    const isRoutine = formData.get("mode") === "routine";
-    // A request that never gets an answer (no connection) is a failed save, not a page error.
-    const result: ActionState = await (isRoutine ? addRoutine(prev, formData) : createChore(prev, formData)).catch(
-      () => ({ ok: false, error: SAVE_FAILED }),
-    );
-    if (result.ok) {
-      toast.success(isRoutine ? routineAddedNotice(result.count ?? 0) : "Uppgiften är tillagd");
+  const [, action, pending] = useSave(
+    (prev, formData) => (formData.get("mode") === "routine" ? addRoutine(prev, formData) : createChore(prev, formData)),
+    (result, formData) => {
+      toast.success(formData.get("mode") === "routine" ? routineAddedNotice(result.count ?? 0) : "Uppgiften är tillagd");
       onClose();
-    } else if (result.error) {
-      toast.error(result.error);
-    }
-    return result;
-  }, { ok: false });
+    },
+  );
 
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
 

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { createRoutine } from "@/app/actions";
+import { answered } from "@/components/attempt";
 import { Form } from "@/components/form";
 import { PendingButton } from "@/components/pending-button";
 import { buttonVariants } from "@/components/ui/button";
@@ -22,7 +23,7 @@ export function Routines({ routines }: { routines: RoutineRow[] }) {
 
   const submit = () =>
     startTransition(async () => {
-      const result = await createRoutine(name).catch(() => ({ ok: false, error: SAVE_FAILED, id: undefined }));
+      const result = await answered(() => createRoutine(name));
       if (result.ok && result.id) router.push(`/hemmet/rutiner/${result.id}`);
       else toast.error(result.error ?? SAVE_FAILED);
     });

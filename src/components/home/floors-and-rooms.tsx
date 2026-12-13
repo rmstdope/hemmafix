@@ -4,12 +4,13 @@ import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { addFloor, deleteFloor, moveFloor, renameFloor, type ActionState } from "@/app/actions";
+import { attempt } from "@/components/attempt";
+import { closeWithSaved } from "@/components/close-with-saved";
 import { Form } from "@/components/form";
 import { PendingButton } from "@/components/pending-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { floorLabel } from "@/lib/floors";
-import { SAVE_FAILED } from "@/lib/routine-texts";
 import { RoomList } from "./room-list";
 
 type Floor = { id: string; name: string };
@@ -25,12 +26,9 @@ export function FloorsAndRooms({ floors, rooms }: { floors: Floor[]; rooms: Room
 
   const run = (fn: () => Promise<ActionState>, success?: string, done?: () => void) =>
     startTransition(async () => {
-      const result = await fn();
-      if (result.error) toast.error(result.error);
-      else {
-        if (success) toast.success(success);
-        done?.();
-      }
+      if (!(await attempt(fn))) return;
+      if (success) toast.success(success);
+      if (done) closeWithSaved(done);
     });
 
   return (
@@ -47,10 +45,7 @@ export function FloorsAndRooms({ floors, rooms }: { floors: Floor[]; rooms: Room
               isBottom={i === floors.length - 1}
               pending={pending}
               onMove={(direction) => run(() => moveFloor(f.id, direction))}
-              onRename={(name, saved) =>
-                // A request that never gets an answer (no connection) is a failed save, not a page error.
-                run(() => renameFloor(f.id, name).catch(() => ({ ok: false, error: SAVE_FAILED })), undefined, saved)
-              }
+              onRename={(name, saved) => run(() => renameFloor(f.id, name), undefined, saved)}
               onDelete={() => run(() => deleteFloor(f.id), `${label} togs bort`)}
             />
             <RoomList rooms={floorRooms} floorId={f.id} where={`på ${label}`} />
@@ -58,7 +53,13 @@ export function FloorsAndRooms({ floors, rooms }: { floors: Floor[]; rooms: Room
         );
       })}
 
-      <Button variant="outline" className="sky-box h-11 w-full" disabled={pending} onClick={() => run(() => addFloor())}>
+      <Button
+        variant="outline"
+        className="sky-box h-11 w-full"
+        disabled={pending}
+        focusableWhenDisabled
+        onClick={() => run(() => addFloor())}
+      >
         <Plus /> Lägg till våning
       </Button>
     </div>
@@ -79,7 +80,7 @@ function FloorHeader({
   isBottom: boolean;
   pending: boolean;
   onMove: (direction: "up" | "down") => void;
-  /** `saved` is called once the name is saved, and not when it is refused. */
+  /** `saved` is called once the name is saved; a failure keeps the field. */
   onRename: (name: string, saved: () => void) => void;
   onDelete: () => void;
 }) {
@@ -132,6 +133,7 @@ function FloorHeader({
         className="size-11 text-muted-foreground"
         aria-label={`Flytta ${label} upp en våning`}
         disabled={pending || isTop}
+        focusableWhenDisabled={pending}
         onClick={() => onMove("up")}
       >
         <ChevronUp />
@@ -142,6 +144,7 @@ function FloorHeader({
         className="size-11 text-muted-foreground"
         aria-label={`Flytta ${label} ner en våning`}
         disabled={pending || isBottom}
+        focusableWhenDisabled={pending}
         onClick={() => onMove("down")}
       >
         <ChevronDown />
@@ -152,6 +155,7 @@ function FloorHeader({
         className="size-11 text-muted-foreground"
         aria-label={`Byt namn på ${label}`}
         disabled={pending}
+        focusableWhenDisabled
         onClick={() => setEditing(true)}
       >
         <Pencil />
@@ -162,6 +166,7 @@ function FloorHeader({
         className="size-11 text-muted-foreground"
         aria-label={`Ta bort ${label}`}
         disabled={pending}
+        focusableWhenDisabled
         onClick={onDelete}
       >
         <Trash2 />

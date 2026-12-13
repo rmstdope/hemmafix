@@ -1,15 +1,17 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { buyLook, chooseLook, type ActionState } from "@/app/actions";
 import type { Won } from "@/server/badges";
 import { useOfferCelebrations } from "@/components/coin-shower";
 import { PendingButton } from "@/components/pending-button";
 import { formatCoins } from "@/lib/coins";
+import { SAVE_FAILED } from "@/lib/routine-texts";
 import { buyLookLabel, coinsLeft, LOOKS_TITLES, LOOK_KINDS, looksOf, previewMotionText, previewText, type Look } from "@/lib/looks";
 import { skyTheme } from "@/lib/sky";
 import { cn } from "@/lib/utils";
-import { attempt } from "../attempt";
+import { answered, attempt } from "../attempt";
 import { CoinDot } from "../coin-pill";
 import { MemberAvatar } from "../member-avatar";
 import { Sheet } from "../sheet";
@@ -74,9 +76,11 @@ export function Looks({ name, image, coins, owned, chosen }: Props) {
 
   const buy = async (look: Look) => {
     setBusy(true);
-    const result: ActionState<Won> = await buyLook(look.kind, look.key).catch(() => ({ ok: false, error: "Det gick inte att spara. Försök igen." }));
+    setError(null);
+    const result = await answered<ActionState<Won>>(() => buyLook(look.kind, look.key));
     setBusy(false);
-    if (result.ok) {
+    if (result.unanswered) toast.error(SAVE_FAILED);
+    else if (result.ok) {
       setPreview(null);
       if (result.report) offerCelebrations(result.report);
     } else setError(result.error ?? null);

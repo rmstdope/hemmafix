@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type RefObject } from "react";
 import { toast } from "sonner";
 import { addReward, buyReward, cancelPurchase, deleteReward, updateReward } from "@/app/actions";
+import { answered } from "@/components/attempt";
 import { closeWithSaved } from "@/components/close-with-saved";
 import { useOfferCelebrations } from "@/components/coin-shower";
 import { Form } from "@/components/form";
@@ -155,13 +156,14 @@ function PurchaseRow({ purchase: p, now }: { purchase: PurchaseView; now: Date }
             className="min-h-11"
             aria-label={`Ångra köpet: ${p.name}`}
             disabled={pending}
+            focusableWhenDisabled
             onClick={() =>
               startTransition(async () => {
-                const result = await cancelPurchase(p.id);
-                if (result.error) {
-                  toast.error(result.error);
-                  router.refresh();
-                }
+                const result = await answered(() => cancelPurchase(p.id));
+                if (result.ok) return;
+                toast.error(result.error ?? SAVE_FAILED);
+                // Never without an answer: the refresh would reload the page.
+                if (!result.unanswered) router.refresh();
               })
             }
           >
@@ -211,19 +213,16 @@ function BuySheet({
           disabled={short && !pending}
           onClick={() =>
             startTransition(async () => {
-              const result = await buyReward(reward.id).catch(() => null);
+              const result = await answered(() => buyReward(reward.id));
               // No answer: the sheet stays, to press Köp again.
-              if (!result) {
-                toast.error(SAVE_FAILED);
-                return;
-              }
+              if (result.unanswered) return void toast.error(SAVE_FAILED);
               if (result.ok) {
                 if (result.report) offerCelebrations(result.report);
                 return onClose();
               }
               if (result.error === NOT_ENOUGH) return setError(NOT_ENOUGH);
               // The reward is gone: say so, close, and refresh since an error skips the action's refresh.
-              toast.error(result.error ?? "Något gick fel");
+              toast.error(result.error ?? SAVE_FAILED);
               router.refresh();
               onClose();
             })
@@ -255,16 +254,15 @@ function RewardSheet({
   const [pending, startTransition] = useTransition();
   const router = useRouter();
 
-  /** Runs a save; a request that never gets an answer leaves the form as it was. */
   const send = (run: () => Promise<{ ok: boolean; error?: string }>) =>
-    startTransition(async () => finish(await run().catch(() => ({ ok: false, error: SAVE_FAILED }))));
+    startTransition(async () => finish(await answered(run)));
 
   const finish = (result: { ok: boolean; error?: string }) => {
     if (result.ok) return closeWithSaved(onClose);
     if (result.error === NAME_ERROR) setErrors({ name: NAME_ERROR });
     else if (result.error === PRICE_ERROR) setErrors({ price: PRICE_ERROR });
     else {
-      toast.error(result.error ?? "Något gick fel");
+      toast.error(result.error ?? SAVE_FAILED);
       if (result.error === "Belöningen finns inte längre.") {
         router.refresh();
         onClose();

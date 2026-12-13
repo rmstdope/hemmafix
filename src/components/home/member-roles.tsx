@@ -3,6 +3,7 @@
 import { useTransition } from "react";
 import { toast } from "sonner";
 import { setMemberRole } from "@/app/actions";
+import { attempt } from "@/components/attempt";
 import { MemberAvatar } from "@/components/member-avatar";
 import { ROLE_LABELS, ROLES, type Role } from "@/lib/permissions";
 
@@ -11,12 +12,14 @@ type Member = { id: string; name: string; image: string | null; role: Role; fram
 export function MemberRoles({ members, currentUserId }: { members: Member[]; currentUserId: string }) {
   const [pending, startTransition] = useTransition();
 
-  const change = (member: Member, role: Role) =>
+  const change = (member: Member, role: Role) => {
+    if (pending) return;
     startTransition(async () => {
-      const result = await setMemberRole(member.id, role);
-      if (result.error) toast.error(result.error);
-      else toast.success(`${member.name.split(" ")[0]} är nu ${ROLE_LABELS[role].toLowerCase()}`);
+      if (await attempt(() => setMemberRole(member.id, role))) {
+        toast.success(`${member.name.split(" ")[0]} är nu ${ROLE_LABELS[role].toLowerCase()}`);
+      }
     });
+  };
 
   return (
     <ul className="divide-y rounded-xl border bg-card" aria-label="Familjen">
@@ -30,9 +33,9 @@ export function MemberRoles({ members, currentUserId }: { members: Member[]; cur
           <select
             aria-label={`Roll för ${m.name}`}
             value={m.role}
-            disabled={pending}
+            aria-disabled={pending}
             onChange={(e) => change(m, e.target.value as Role)}
-            className="h-10 rounded-lg border border-input bg-transparent px-2 text-sm dark:bg-input/30"
+            className="h-10 rounded-lg border border-input bg-transparent px-2 text-sm aria-disabled:opacity-50 dark:bg-input/30"
           >
             {ROLES.map((r) => (
               <option key={r} value={r}>

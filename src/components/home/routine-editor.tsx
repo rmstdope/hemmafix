@@ -109,6 +109,7 @@ export function RoutineEditor({ routine, suggestions }: { routine: Routine; sugg
                           className="h-8 w-11 shrink-0 text-muted-foreground"
                           aria-label={`Ändra ${t.title}`}
                           disabled={pending}
+                          focusableWhenDisabled
                           onClick={() => setEditingId(t.id)}
                         >
                           <Pencil />
@@ -119,6 +120,7 @@ export function RoutineEditor({ routine, suggestions }: { routine: Routine; sugg
                           className="h-8 w-11 shrink-0 text-muted-foreground"
                           aria-label={`Ta bort ${t.title}`}
                           disabled={pending}
+                          focusableWhenDisabled
                           onClick={() => removeTask(t)}
                         >
                           <Trash2 />
@@ -264,9 +266,9 @@ function NewTask({ routineId, suggestions }: { routineId: string; suggestions: s
             <button
               key={s}
               type="button"
-              disabled={pending}
-              onClick={() => addSuggested(s)}
-              className="sky-box min-h-11 rounded-full border border-dashed px-3.5 text-sm text-muted-foreground disabled:opacity-50"
+              aria-disabled={pending}
+              onClick={() => !pending && addSuggested(s)}
+              className="sky-box min-h-11 rounded-full border border-dashed px-3.5 text-sm text-muted-foreground aria-disabled:opacity-50"
             >
               + {s}
             </button>

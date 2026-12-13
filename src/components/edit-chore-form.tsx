@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
-import { editChore, type ActionState } from "@/app/actions";
+import { editChore } from "@/app/actions";
+import { useSave } from "@/components/attempt";
 import { Form } from "@/components/form";
 import { PendingButton } from "@/components/pending-button";
 import { buttonVariants } from "@/components/ui/button";
@@ -12,7 +13,6 @@ import { submitKeepingValues } from "@/components/submit-keeping-values";
 import { DEFAULT_COINS } from "@/lib/coins";
 import type { Cooldown } from "@/lib/cooldown";
 import type { Recurrence, RecurrenceUnit } from "@/lib/recurrence";
-import { SAVE_FAILED } from "@/lib/routine-texts";
 import { CoinStepper } from "./coin-stepper";
 import { fieldClass } from "./field-class";
 import { KindSwitch, type TaskKind } from "./kind-switch";
@@ -58,17 +58,13 @@ export function EditChoreForm({
   const [interval, setInterval] = useState(String(task.recurrence?.interval ?? 1));
   const [roomId, setRoomId] = useState(task.roomId ?? "");
   const [coins, setCoins] = useState(task.coins ?? DEFAULT_COINS);
-  const [, action, pending] = useActionState<ActionState, FormData>(async (prev, formData) => {
-    // A request that never gets an answer (no connection) is a failed save, not a page error.
-    const result = await editChore(task.id, prev, formData).catch(() => ({ ok: false, error: SAVE_FAILED }));
-    if (result.ok) {
+  const [, action, pending] = useSave(
+    (prev, formData) => editChore(task.id, prev, formData),
+    () => {
       toast.success("Uppgiften är ändrad");
       closeWithSaved(onDone);
-    } else if (result.error) {
-      toast.error(result.error);
-    }
-    return result;
-  }, { ok: false });
+    },
+  );
   const recurring = kind === "recurring";
 
   return (

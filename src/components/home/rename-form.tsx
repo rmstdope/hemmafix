@@ -1,26 +1,16 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
 import { toast } from "sonner";
-import { renameHousehold, type ActionState } from "@/app/actions";
+import { renameHousehold } from "@/app/actions";
+import { useSave } from "@/components/attempt";
 import { Form } from "@/components/form";
 import { PendingButton } from "@/components/pending-button";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { submitKeepingValues } from "@/components/submit-keeping-values";
-import { SAVE_FAILED } from "@/lib/routine-texts";
 
 export function RenameForm({ name }: { name: string }) {
-  const [state, action, pending] = useActionState<ActionState, FormData>(
-    // A request that never gets an answer (no connection) is a failed save, not a page error.
-    (prev, formData) => renameHousehold(prev, formData).catch(() => ({ ok: false, error: SAVE_FAILED })),
-    { ok: false },
-  );
-
-  useEffect(() => {
-    if (state.ok) toast.success("Namnet är sparat");
-    else if (state.error) toast.error(state.error);
-  }, [state]);
+  const [, action, pending] = useSave(renameHousehold, () => toast.success("Namnet är sparat"));
 
   return (
     <Form onSubmit={submitKeepingValues(action)} className="flex gap-2">

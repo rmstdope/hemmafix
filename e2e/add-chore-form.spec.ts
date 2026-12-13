@@ -133,6 +133,7 @@ test("a save that never reaches the server keeps Ny uppgift and what was typed, 
   await expect(form.getByRole("textbox", { name: "Titel" })).toHaveValue("Torka bänken");
   await expect(form.getByRole("combobox", { name: "Rum" })).toHaveValue(rooms["Kök"]!.id);
   await expect(form.getByRole("button", { name: "Lägg till" })).toBeEnabled();
+  await expect(form.getByRole("button", { name: "Lägg till" })).toBeFocused();
 });
 
 test("a half-typed date is answered in Swedish and saves nothing", async ({ page, context }) => {
