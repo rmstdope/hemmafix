@@ -203,7 +203,8 @@ test("an event is changed in the sheet, and every open Kalender shows it", { tag
   google.hold = new Promise<void>((resolve) => (release = resolve));
   const sent = sentWrite(page);
   await button(page, "Spara").click();
-  await expect(button(page, "Sparar…")).toBeDisabled();
+  await expect(button(page, "Spara")).toBeDisabled();
+  await expect(button(page, "Spara")).toBeFocused();
   await expect(button(page, "Avbryt")).toBeDisabled();
   await expect(button(page, "Stäng")).toBeDisabled();
   await expect(field(page, "Titel")).toBeDisabled();
@@ -251,6 +252,20 @@ test("a repeating event asks which times, and tells that the guests get a mail",
   await button(page, "Spara").click();
   await expect(asked.getByRole("radio")).toHaveCount(2);
   await expect(asked.getByRole("radio", { name: "Den här och alla som kommer efter" })).toBeChecked();
+  await asked.getByRole("radio", { name: "Alla gånger" }).check();
+  // Refused: the box closes, and the sheet's Spara has the focus, to press again.
+  let release = () => {};
+  google.hold = new Promise<void>((resolve) => (release = resolve));
+  google.refusesWrites = true;
+  await asked.getByRole("button", { name: "Spara" }).click();
+  await expect(asked.getByRole("button", { name: "Spara" })).toBeDisabled();
+  release();
+  await expect(note(page, "Det gick inte att spara. Försök igen.")).toBeVisible();
+  await expect(asked).toHaveCount(0);
+  await expect(button(page, "Spara")).toBeFocused();
+
+  google.refusesWrites = false;
+  await page.keyboard.press("Enter");
   await asked.getByRole("radio", { name: "Alla gånger" }).check();
   await asked.getByRole("button", { name: "Spara" }).click();
 
@@ -350,6 +365,7 @@ test("a save that fails keeps what was typed; a deleted event says so", async ({
   await expect(note(page, "Det gick inte att spara. Försök igen.")).toBeVisible();
   await expect(field(page, "Titel")).toHaveValue("Innebandy");
   await expect(button(page, "Spara")).toBeFocused();
+  await expect(button(page, "Spara")).toBeEnabled();
 
   google.refusesWrites = false;
   google.events = [];

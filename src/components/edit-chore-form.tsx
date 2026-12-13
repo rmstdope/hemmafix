@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { editChore } from "@/app/actions";
 import { useSave } from "@/components/attempt";
 import { Form } from "@/components/form";
-import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/pending-button";
+import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { closeWithSaved } from "@/components/close-with-saved";
 import { submitKeepingValues } from "@/components/submit-keeping-values";
@@ -122,12 +123,12 @@ export function EditChoreForm({
       <CoinStepper name="coins" value={coins} onChange={setCoins} />
 
       <div className="flex gap-2">
-        <Button type="submit" className="h-11 flex-1" disabled={pending} focusableWhenDisabled>
+        <PendingButton pending={pending} type="submit" className={buttonVariants({ className: "h-11 flex-1" })}>
           Spara
-        </Button>
-        <Button type="button" variant="ghost" className="h-11" onClick={onDone}>
+        </PendingButton>
+        <PendingButton pending={pending} type="button" className={buttonVariants({ variant: "ghost", className: "h-11" })} onClick={onDone}>
           Avbryt
-        </Button>
+        </PendingButton>
       </div>
     </Form>
   );

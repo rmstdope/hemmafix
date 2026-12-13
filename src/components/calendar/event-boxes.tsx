@@ -115,7 +115,7 @@ export function SaveBox({
     <Question
       {...box}
       title="Spara ändringen?"
-      action={working ? "Sparar…" : "Spara"}
+      action="Spara"
       working={working}
       onAction={() => onSave(repeats ? scope : undefined)}
     >

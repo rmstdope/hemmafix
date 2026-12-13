@@ -14,7 +14,8 @@ import {
   renameRoutine,
   updateRoutineTask,
 } from "@/app/actions";
-import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/pending-button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { attempt } from "@/components/attempt";
 import { closeWithSaved } from "@/components/close-with-saved";
@@ -171,7 +172,7 @@ function EditField({
         });
       }}
       onKeyDown={(e) => {
-        if (e.key === "Escape") onCancel();
+        if (e.key === "Escape" && !pending) onCancel();
       }}
     >
       <div className="flex min-w-0 flex-1 gap-2">
@@ -200,12 +201,17 @@ function EditField({
 function EditButtons({ pending, onCancel }: { pending: boolean; onCancel: () => void }) {
   return (
     <>
-      <Button type="submit" className="h-11 shrink-0" disabled={pending} focusableWhenDisabled>
+      <PendingButton pending={pending} type="submit" className={buttonVariants({ className: "h-11 shrink-0" })}>
         Spara
-      </Button>
-      <Button type="button" variant="ghost" className="on-sky-muted h-11 shrink-0" onClick={onCancel}>
+      </PendingButton>
+      <PendingButton
+        pending={pending}
+        type="button"
+        className={buttonVariants({ variant: "ghost", className: "on-sky-muted h-11 shrink-0" })}
+        onClick={onCancel}
+      >
         Avbryt
-      </Button>
+      </PendingButton>
     </>
   );
 }
@@ -216,9 +222,19 @@ function NewTask({ routineId, suggestions }: { routineId: string; suggestions: s
   const [pending, startTransition] = useTransition();
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const add = (value: string, onAdded?: () => void) =>
+  const add = (value: string) => attempt(() => addRoutineTask(routineId, value));
+
+  // A typed task that was not saved leaves the focus on what was pressed, to press again.
+  const addTyped = () =>
     startTransition(async () => {
-      if (await attempt(() => addRoutineTask(routineId, value))) onAdded?.();
+      if (!(await add(title))) return;
+      setTitle("");
+      inputRef.current?.focus();
+    });
+
+  const addSuggested = (value: string) =>
+    startTransition(async () => {
+      await add(value);
       inputRef.current?.focus();
     });
 
@@ -228,7 +244,7 @@ function NewTask({ routineId, suggestions }: { routineId: string; suggestions: s
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          add(title, () => setTitle(""));
+          addTyped();
         }}
       >
         <Input
@@ -240,9 +256,9 @@ function NewTask({ routineId, suggestions }: { routineId: string; suggestions: s
           autoComplete="off"
           className="sky-box h-11 text-base md:text-sm"
         />
-        <Button type="submit" className="h-11 shrink-0" disabled={pending} focusableWhenDisabled>
+        <PendingButton pending={pending} type="submit" className={buttonVariants({ className: "h-11 shrink-0" })}>
           Lägg till
-        </Button>
+        </PendingButton>
       </Form>
       {suggestions.length > 0 && (
         <div className="flex flex-wrap gap-2" aria-label="Förslag">
@@ -251,7 +267,7 @@ function NewTask({ routineId, suggestions }: { routineId: string; suggestions: s
               key={s}
               type="button"
               aria-disabled={pending}
-              onClick={() => !pending && add(s)}
+              onClick={() => !pending && addSuggested(s)}
               className="sky-box min-h-11 rounded-full border border-dashed px-3.5 text-sm text-muted-foreground aria-disabled:opacity-50"
             >
               + {s}

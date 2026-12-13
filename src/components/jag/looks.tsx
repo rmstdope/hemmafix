@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { buyLook, chooseLook, type ActionState } from "@/app/actions";
 import type { Won } from "@/server/badges";
 import { useOfferCelebrations } from "@/components/coin-shower";
+import { PendingButton } from "@/components/pending-button";
 import { formatCoins } from "@/lib/coins";
 import { SAVE_FAILED } from "@/lib/routine-texts";
 import { buyLookLabel, coinsLeft, LOOKS_TITLES, LOOK_KINDS, looksOf, previewMotionText, previewText, type Look } from "@/lib/looks";
@@ -133,7 +134,7 @@ export function Looks({ name, image, coins, owned, chosen }: Props) {
         </section>
       ))}
       {preview && (
-        <Sheet title={preview.name} onClose={() => setPreview(null)} returnFocusTo={opener} focusRef={focus}>
+        <Sheet title={preview.name} onClose={() => !busy && setPreview(null)} returnFocusTo={opener} focusRef={focus}>
           <div className="flex flex-col items-center gap-4 py-2 text-center">
             <div className="flex min-h-20 w-full items-center justify-center">
               <Visual look={preview} name={name} image={image} large />
@@ -148,15 +149,15 @@ export function Looks({ name, image, coins, owned, chosen }: Props) {
             )}
             <div className="flex w-full flex-col gap-2">
               {affordable ? (
-                <button
+                <PendingButton
+                  pending={busy}
                   ref={focus}
                   type="button"
-                  aria-disabled={busy}
-                  onClick={() => !busy && void buy(preview)}
-                  className="min-h-11 rounded-lg bg-primary px-4 font-medium text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:opacity-50"
+                  onClick={() => void buy(preview)}
+                  className="min-h-11 rounded-lg bg-primary px-4 font-medium text-primary-foreground"
                 >
                   {buyLookLabel(preview.price)}
-                </button>
+                </PendingButton>
               ) : (
                 <button
                   type="button"
@@ -166,14 +167,15 @@ export function Looks({ name, image, coins, owned, chosen }: Props) {
                   {buyLookLabel(preview.price)}
                 </button>
               )}
-              <button
+              <PendingButton
+                pending={busy}
                 ref={affordable ? undefined : focus}
                 type="button"
                 onClick={() => setPreview(null)}
-                className="min-h-11 rounded-lg border px-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="min-h-11 rounded-lg border px-4"
               >
                 Avbryt
-              </button>
+              </PendingButton>
             </div>
           </div>
         </Sheet>

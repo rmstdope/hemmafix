@@ -5,7 +5,8 @@ import { useRef, useState, useTransition } from "react";
 import { addRoom, deleteRoom, renameRoom } from "@/app/actions";
 import { attempt, useSave } from "@/components/attempt";
 import { Form } from "@/components/form";
-import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/pending-button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { closeWithSaved } from "@/components/close-with-saved";
 import { submitKeepingValues } from "@/components/submit-keeping-values";
@@ -69,12 +70,22 @@ export function RoomList({ rooms, floorId, where = "" }: { rooms: Room[]; floorI
                     maxLength={40}
                     className="h-11 text-base md:text-sm"
                   />
-                  <Button type="submit" className="h-11 shrink-0" disabled={busy} focusableWhenDisabled aria-label={`Spara namnet på ${r.name}${suffix}`}>
+                  <PendingButton
+                    pending={busy}
+                    type="submit"
+                    className={buttonVariants({ className: "h-11 shrink-0" })}
+                    aria-label={`Spara namnet på ${r.name}${suffix}`}
+                  >
                     Spara
-                  </Button>
-                  <Button type="button" variant="ghost" className="h-11 shrink-0" onClick={() => setEditingId(null)}>
+                  </PendingButton>
+                  <PendingButton
+                    pending={busy}
+                    type="button"
+                    className={buttonVariants({ variant: "ghost", className: "h-11 shrink-0" })}
+                    onClick={() => setEditingId(null)}
+                  >
                     Avbryt
-                  </Button>
+                  </PendingButton>
                 </Form>
               </li>
             ) : (
@@ -117,16 +128,14 @@ export function RoomList({ rooms, floorId, where = "" }: { rooms: Room[]; floorI
           maxLength={40}
           className="sky-box h-11 text-base md:text-sm"
         />
-        <Button
+        <PendingButton
+          pending={pending}
           type="submit"
-          size="icon-lg"
-          className="size-11 shrink-0"
-          disabled={pending}
-          focusableWhenDisabled
+          className={buttonVariants({ size: "icon-lg", className: "size-11 shrink-0" })}
           aria-label={`Lägg till rum${suffix}`}
         >
           <Plus />
-        </Button>
+        </PendingButton>
       </Form>
 
       {suggestions.length > 0 && (

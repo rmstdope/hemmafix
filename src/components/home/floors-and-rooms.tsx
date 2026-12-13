@@ -7,7 +7,8 @@ import { addFloor, deleteFloor, moveFloor, renameFloor, type ActionState } from 
 import { attempt } from "@/components/attempt";
 import { closeWithSaved } from "@/components/close-with-saved";
 import { Form } from "@/components/form";
-import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/pending-button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { floorLabel } from "@/lib/floors";
 import { RoomList } from "./room-list";
@@ -103,12 +104,22 @@ function FloorHeader({
           maxLength={30}
           className="h-11 text-base md:text-sm"
         />
-        <Button type="submit" className="h-11 shrink-0" disabled={pending} focusableWhenDisabled aria-label={`Spara namnet på ${label}`}>
+        <PendingButton
+          pending={pending}
+          type="submit"
+          className={buttonVariants({ className: "h-11 shrink-0" })}
+          aria-label={`Spara namnet på ${label}`}
+        >
           Spara
-        </Button>
-        <Button type="button" variant="ghost" className="h-11 shrink-0" onClick={() => setEditing(false)}>
+        </PendingButton>
+        <PendingButton
+          pending={pending}
+          type="button"
+          className={buttonVariants({ variant: "ghost", className: "h-11 shrink-0" })}
+          onClick={() => setEditing(false)}
+        >
           Avbryt
-        </Button>
+        </PendingButton>
       </Form>
     );
   }

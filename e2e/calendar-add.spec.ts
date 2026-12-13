@@ -92,7 +92,8 @@ test("an event is added from the round +, by a child too, and every open Kalende
   let release = () => {};
   google.hold = new Promise<void>((resolve) => (release = resolve));
   await button(page, "Lägg till").click();
-  await expect(button(page, "Lägger till…")).toBeDisabled();
+  await expect(button(page, "Lägg till")).toBeDisabled();
+  await expect(button(page, "Lägg till")).toBeFocused();
   await expect(button(page, "Avbryt")).toBeDisabled();
   await expect(button(page, "Stäng")).toBeDisabled();
   await expect(field(page, "Titel")).toBeDisabled();

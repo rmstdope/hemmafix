@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { addRoutine, createChore } from "@/app/actions";
 import { useSave } from "@/components/attempt";
 import { Form } from "@/components/form";
-import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/pending-button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { submitKeepingValues } from "@/components/submit-keeping-values";
 import { DEFAULT_COINS } from "@/lib/coins";
@@ -340,9 +341,15 @@ export function AddChoreForm({
       )}
 
       {isRoutine && routines.length === 0 ? null : (
-        <Button type="submit" size="lg" className="h-11 w-full" disabled={pending || !canSubmit} focusableWhenDisabled={pending}>
+        <PendingButton
+          pending={pending}
+          type="submit"
+          className={buttonVariants({ size: "lg", className: "h-11 w-full" })}
+          // Not while saving: a disabled button would drop the focus it has.
+          disabled={!canSubmit && !pending}
+        >
           {isRoutine ? addRoutineButtonLabel(taskCount) : "Lägg till"}
-        </Button>
+        </PendingButton>
       )}
     </Form>
   );
