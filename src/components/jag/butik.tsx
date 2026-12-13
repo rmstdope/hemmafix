@@ -219,7 +219,7 @@ function BuySheet({
               }
               if (result.error === NOT_ENOUGH) return setError(NOT_ENOUGH);
               // The reward is gone: say so, close, and refresh since an error skips the action's refresh.
-              toast.error(result.error ?? "Något gick fel");
+              toast.error(result.error ?? SAVE_FAILED);
               router.refresh();
               onClose();
             })
@@ -256,7 +256,7 @@ function RewardSheet({
     if (result.error === NAME_ERROR) setErrors({ name: NAME_ERROR });
     else if (result.error === PRICE_ERROR) setErrors({ price: PRICE_ERROR });
     else {
-      toast.error(result.error ?? "Något gick fel");
+      toast.error(result.error ?? SAVE_FAILED);
       if (result.error === "Belöningen finns inte längre.") {
         router.refresh();
         onClose();

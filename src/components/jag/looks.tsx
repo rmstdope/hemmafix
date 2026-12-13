@@ -1,15 +1,15 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { buyLook, chooseLook, type ActionState } from "@/app/actions";
 import type { Won } from "@/server/badges";
 import { useOfferCelebrations } from "@/components/coin-shower";
 import { formatCoins } from "@/lib/coins";
+import { SAVE_FAILED } from "@/lib/routine-texts";
 import { buyLookLabel, coinsLeft, LOOKS_TITLES, LOOK_KINDS, looksOf, previewMotionText, previewText, type Look } from "@/lib/looks";
 import { skyTheme } from "@/lib/sky";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
-import { SAVE_FAILED } from "@/lib/routine-texts";
 import { answered, attempt } from "../attempt";
 import { CoinDot } from "../coin-pill";
 import { MemberAvatar } from "../member-avatar";
