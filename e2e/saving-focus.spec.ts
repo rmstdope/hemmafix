@@ -152,7 +152,8 @@ test("Ta bort belöning, with the same ring as Spara", async ({ page, context })
   await save.focus();
   await page.keyboard.press("Tab");
   await expect(remove).toBeFocused();
-  await expect.poll(() => ringOf(remove)).not.toBe("none");
+  // The ring fades in: wait for its full width before reading the colour.
+  await expect.poll(() => ringOf(remove)).toContain("0px 0px 0px 3px");
   const removeRing = await ringOf(remove);
   await page.keyboard.press("Shift+Tab");
   await expect.poll(() => ringOf(save)).toBe(removeRing);
