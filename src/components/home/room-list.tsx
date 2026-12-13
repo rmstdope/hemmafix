@@ -7,6 +7,7 @@ import { addRoom, deleteRoom, renameRoom, type ActionState } from "@/app/actions
 import { Form } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { closeWithSaved } from "@/components/close-with-saved";
 import { submitKeepingValues } from "@/components/submit-keeping-values";
 import { ROOM_SUGGESTIONS } from "@/lib/rooms";
 
@@ -63,7 +64,7 @@ export function RoomList({ rooms, floorId, where = "" }: { rooms: Room[]; floorI
                     startTransition(async () => {
                       const result = await renameRoom(r.id, name);
                       if (result.error) toast.error(result.error);
-                      else setEditingId(null);
+                      else closeWithSaved(() => setEditingId(null));
                     });
                   }}
                 >

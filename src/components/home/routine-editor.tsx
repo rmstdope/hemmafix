@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { attempt } from "@/components/attempt";
+import { closeWithSaved } from "@/components/close-with-saved";
 import { TaskRowBody } from "@/components/task-row";
 import { CoinStepper } from "@/components/coin-stepper";
 import { removeRoutineNotice } from "@/lib/routine-texts";
@@ -164,7 +165,7 @@ function EditField({
       onSubmit={(e) => {
         e.preventDefault();
         startTransition(async () => {
-          if (await onSave(value, coins === undefined ? undefined : amount)) onSaved();
+          if (await onSave(value, coins === undefined ? undefined : amount)) closeWithSaved(onSaved);
         });
       }}
       onKeyDown={(e) => {
