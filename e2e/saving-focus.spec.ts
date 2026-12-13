@@ -14,7 +14,8 @@ async function holdSaves(page: Page) {
   const held: Route[] = [];
   let sent = 0;
   await page.route("**/*", (route) => {
-    if (route.request().method() !== "POST") return route.continue();
+    // Falls back, not continues: the live refresh stays off.
+    if (route.request().method() !== "POST") return route.fallback();
     sent += 1;
     held.push(route);
   });
