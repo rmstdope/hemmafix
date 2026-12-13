@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type RefObject } from "react";
 import { toast } from "sonner";
 import { addReward, buyReward, cancelPurchase, deleteReward, updateReward } from "@/app/actions";
+import { closeWithSaved } from "@/components/close-with-saved";
 import { useOfferCelebrations } from "@/components/coin-shower";
 import { Sheet } from "@/components/sheet";
 import { Button } from "@/components/ui/button";
@@ -245,7 +246,7 @@ function RewardSheet({
   const router = useRouter();
 
   const finish = (result: { ok: boolean; error?: string }) => {
-    if (result.ok) return onClose();
+    if (result.ok) return closeWithSaved(onClose);
     if (result.error === NAME_ERROR) setErrors({ name: NAME_ERROR });
     else if (result.error === PRICE_ERROR) setErrors({ price: PRICE_ERROR });
     else {
