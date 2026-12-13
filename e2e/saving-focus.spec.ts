@@ -217,6 +217,20 @@ test("renaming a room", async ({ page, context }) => {
   await expect(field).toHaveValue("Pentry");
 });
 
+test("renaming a floor", async ({ page, context }) => {
+  await logIn(context, "anna", "adult");
+  await seedRooms("Kök");
+  await loaded(page, () => page.goto("/hemmet"));
+  await page.getByRole("button", { name: "Lägg till våning" }).click();
+  await page.getByRole("button", { name: "Byt namn på Plan 1" }).click();
+  const field = page.getByRole("textbox", { name: "Nytt namn för Plan 1" });
+  await field.fill("Källaren");
+  await expectKeepsPlace(page, page.getByRole("button", { name: "Spara namnet på Plan 1" }), {
+    cancel: page.getByRole("button", { name: "Avbryt" }),
+  });
+  await expect(field).toHaveValue("Källaren");
+});
+
 test("adding a routine", async ({ page, context }) => {
   await logIn(context, "anna", "adult");
   await loaded(page, () => page.goto("/hemmet"));

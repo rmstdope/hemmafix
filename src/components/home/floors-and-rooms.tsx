@@ -5,9 +5,11 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { addFloor, deleteFloor, moveFloor, renameFloor, type ActionState } from "@/app/actions";
 import { Form } from "@/components/form";
-import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/pending-button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { floorLabel } from "@/lib/floors";
+import { SAVE_FAILED } from "@/lib/routine-texts";
 import { RoomList } from "./room-list";
 
 type Floor = { id: string; name: string };
@@ -45,7 +47,10 @@ export function FloorsAndRooms({ floors, rooms }: { floors: Floor[]; rooms: Room
               isBottom={i === floors.length - 1}
               pending={pending}
               onMove={(direction) => run(() => moveFloor(f.id, direction))}
-              onRename={(name, saved) => run(() => renameFloor(f.id, name), undefined, saved)}
+              onRename={(name, saved) =>
+                // A request that never gets an answer (no connection) is a failed save, not a page error.
+                run(() => renameFloor(f.id, name).catch(() => ({ ok: false, error: SAVE_FAILED })), undefined, saved)
+              }
               onDelete={() => run(() => deleteFloor(f.id), `${label} togs bort`)}
             />
             <RoomList rooms={floorRooms} floorId={f.id} where={`på ${label}`} />
@@ -98,12 +103,22 @@ function FloorHeader({
           maxLength={30}
           className="h-11 text-base md:text-sm"
         />
-        <Button type="submit" className="h-11 shrink-0" disabled={pending} aria-label={`Spara namnet på ${label}`}>
+        <PendingButton
+          pending={pending}
+          type="submit"
+          className={buttonVariants({ className: "h-11 shrink-0" })}
+          aria-label={`Spara namnet på ${label}`}
+        >
           Spara
-        </Button>
-        <Button type="button" variant="ghost" className="h-11 shrink-0" onClick={() => setEditing(false)}>
+        </PendingButton>
+        <PendingButton
+          pending={pending}
+          type="button"
+          className={buttonVariants({ variant: "ghost", className: "h-11 shrink-0" })}
+          onClick={() => setEditing(false)}
+        >
           Avbryt
-        </Button>
+        </PendingButton>
       </Form>
     );
   }
