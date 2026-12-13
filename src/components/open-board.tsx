@@ -8,6 +8,7 @@ import { endWaits, splitBonus } from "@/lib/cooldown";
 import { focusAfterMove, moveTask, movedText, restoredText } from "@/lib/postpone";
 import { SAVE_FAILED } from "@/lib/routine-texts";
 import type { InstanceView, Member, MoveReport } from "@/server/chores";
+import { answered } from "./attempt";
 import { BoardTabs } from "./board-tabs";
 import { ChoreItem } from "./chore-item";
 import { PostponeContext, type Postpone } from "./postpone";
@@ -89,7 +90,7 @@ export function OpenBoard({
     ) => {
       startTransition(async () => {
         move(to);
-        const result = await action().catch((): ActionState<MoveReport> => ({ ok: false, error: SAVE_FAILED }));
+        const result = await answered(action);
         if (result.ok) saved(result);
         else toast.error(result.error ?? SAVE_FAILED);
       });

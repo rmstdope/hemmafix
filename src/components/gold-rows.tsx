@@ -5,10 +5,13 @@ import { useRouter } from "next/navigation";
 import { useOptimistic, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { declineReward, giveReward } from "@/app/actions";
+import { answered } from "@/components/attempt";
+import { useRefocus } from "@/components/refocus";
 import { Sheet } from "@/components/sheet";
 import { Button } from "@/components/ui/button";
 import { formatCoins } from "@/lib/coins";
 import { waitingWhen } from "@/lib/rewards";
+import { SAVE_FAILED } from "@/lib/routine-texts";
 import { cn } from "@/lib/utils";
 import type { GoldRow } from "@/server/rewards";
 
@@ -32,19 +35,20 @@ function GoldItem({ row, now }: { row: GoldRow; now: Date }) {
   const router = useRouter();
   const [hidden, hide] = useOptimistic(false);
   const [declining, setDeclining] = useState(false);
+  const refocus = useRefocus();
   const opener = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const title = `Ge ${row.buyerName}: ${row.name}`;
 
-  const run = (fn: () => ReturnType<typeof giveReward>, after?: () => void) =>
+  // The row leaves at once, and comes back by itself when the save fails.
+  const run = (pressed: "give" | "decline", fn: () => ReturnType<typeof giveReward>) =>
     startTransition(async () => {
       hide(true);
-      const result = await fn();
-      if (result.error) {
-        toast.error(result.error);
-        router.refresh();
-      }
-      after?.();
+      const result = await answered(fn);
+      if (result.ok) return;
+      toast.error(result.error ?? SAVE_FAILED);
+      refocus.want(pressed);
+      if (!result.unanswered) router.refresh();
     });
 
   if (hidden) return null;
@@ -60,7 +64,8 @@ function GoldItem({ row, now }: { row: GoldRow; now: Date }) {
         size="icon-lg"
         className="size-11 shrink-0 rounded-full border-amber-400 bg-transparent"
         aria-label={`${title}: markera som given`}
-        onClick={() => run(() => giveReward(row.id))}
+        ref={(el) => refocus.attach("give", el)}
+        onClick={() => run("give", () => giveReward(row.id))}
       >
         <Check className="opacity-40" />
       </Button>
@@ -69,7 +74,10 @@ function GoldItem({ row, now }: { row: GoldRow; now: Date }) {
         <p className="text-sm opacity-80">{waitingWhen(row.createdAt, now)}</p>
       </div>
       <button
-        ref={opener}
+        ref={(el) => {
+          opener.current = el;
+          refocus.attach("decline", el);
+        }}
         type="button"
         className="min-h-11 shrink-0 px-2 text-sm underline outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         onClick={() => setDeclining(true)}
@@ -85,7 +93,7 @@ function GoldItem({ row, now }: { row: GoldRow; now: Date }) {
               className="min-h-11"
               onClick={() => {
                 setDeclining(false);
-                run(() => declineReward(row.id));
+                run("decline", () => declineReward(row.id));
               }}
             >
               Ge inte

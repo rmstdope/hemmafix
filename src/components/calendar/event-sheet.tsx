@@ -12,6 +12,8 @@ import { mapLink, type EventDetails, type EventGuest, type OpenSheet } from "@/l
 import { changesBetween, endsBeforeStart, isComplete, normalized, type EventForm } from "@/lib/event-form";
 import type { Scope } from "@/lib/event-writes";
 import { SAVE_FAILED } from "@/lib/routine-texts";
+import { answerOr } from "@/components/attempt";
+import { useRegainFocus } from "@/components/refocus";
 import type { CalendarWriteResult } from "@/server/calendar-write";
 import { DiscardBox, PermissionBox, RemoveBox, SaveBox } from "./event-boxes";
 import { EventFormFields } from "./event-form-fields";
@@ -62,6 +64,7 @@ export function EventSheet({
   );
   const [box, setBox] = useState<Box | null>(() => (startWith === "remove" && allowed ? "remove" : null));
   const [pending, setPending] = useState(false);
+  const regainFocus = useRegainFocus(pending);
 
   const titleRef = useRef<HTMLInputElement>(null);
   const editRef = useRef<HTMLButtonElement>(null);
@@ -111,8 +114,11 @@ export function EventSheet({
     send: () => Promise<CalendarWriteResult>,
     done: (result: Extract<CalendarWriteResult, { result: "saved" | "removed" }>) => void,
   ) {
+    // Saving disables the fields, which drops focus from the one Enter was pressed in.
+    const pressed = document.activeElement;
     setPending(true);
-    const answer = await send().catch((): CalendarWriteResult => ({ result: "failed" }));
+    const answer = await answerOr<CalendarWriteResult>(send, { result: "failed" });
+    if (answer.result === "failed") regainFocus(pressed);
     setPending(false);
     if (answer.result === "saved" || answer.result === "removed") return done(answer);
     if (answer.result === "needs-permission") {
@@ -213,7 +219,7 @@ export function EventSheet({
                 <Button type="button" variant="outline" className="h-11 px-4" disabled={pending} onClick={leave}>
                   Avbryt
                 </Button>
-                <Button type="submit" className="h-11 px-4" disabled={pending}>
+                <Button type="submit" className="h-11 px-4" disabled={pending} focusableWhenDisabled>
                   {pending && box === null ? "Sparar…" : "Spara"}
                 </Button>
               </div>

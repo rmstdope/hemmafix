@@ -108,6 +108,7 @@ export function RoutineEditor({ routine, suggestions }: { routine: Routine; sugg
                           className="h-8 w-11 shrink-0 text-muted-foreground"
                           aria-label={`Ändra ${t.title}`}
                           disabled={pending}
+                          focusableWhenDisabled
                           onClick={() => setEditingId(t.id)}
                         >
                           <Pencil />
@@ -118,6 +119,7 @@ export function RoutineEditor({ routine, suggestions }: { routine: Routine; sugg
                           className="h-8 w-11 shrink-0 text-muted-foreground"
                           aria-label={`Ta bort ${t.title}`}
                           disabled={pending}
+                          focusableWhenDisabled
                           onClick={() => removeTask(t)}
                         >
                           <Trash2 />
@@ -198,7 +200,7 @@ function EditField({
 function EditButtons({ pending, onCancel }: { pending: boolean; onCancel: () => void }) {
   return (
     <>
-      <Button type="submit" className="h-11 shrink-0" disabled={pending}>
+      <Button type="submit" className="h-11 shrink-0" disabled={pending} focusableWhenDisabled>
         Spara
       </Button>
       <Button type="button" variant="ghost" className="on-sky-muted h-11 shrink-0" onClick={onCancel}>
@@ -238,7 +240,7 @@ function NewTask({ routineId, suggestions }: { routineId: string; suggestions: s
           autoComplete="off"
           className="sky-box h-11 text-base md:text-sm"
         />
-        <Button type="submit" className="h-11 shrink-0" disabled={pending}>
+        <Button type="submit" className="h-11 shrink-0" disabled={pending} focusableWhenDisabled>
           Lägg till
         </Button>
       </Form>
@@ -248,9 +250,9 @@ function NewTask({ routineId, suggestions }: { routineId: string; suggestions: s
             <button
               key={s}
               type="button"
-              disabled={pending}
-              onClick={() => add(s)}
-              className="sky-box min-h-11 rounded-full border border-dashed px-3.5 text-sm text-muted-foreground disabled:opacity-50"
+              aria-disabled={pending}
+              onClick={() => !pending && add(s)}
+              className="sky-box min-h-11 rounded-full border border-dashed px-3.5 text-sm text-muted-foreground aria-disabled:opacity-50"
             >
               + {s}
             </button>

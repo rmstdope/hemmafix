@@ -12,6 +12,8 @@ import {
   uncompleteInstance,
   type ActionState,
 } from "@/app/actions";
+import { answered } from "@/components/attempt";
+import { useRefocus } from "@/components/refocus";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/modal";
 import { undoDebtText, undoDebtTitle, type UndoDebt } from "@/lib/debt";
@@ -20,6 +22,7 @@ import { DEFAULT_COINS } from "@/lib/coins";
 import { againWhen, bonusAssignedNotice, bonusOnlyForMessage, bonusWaitingMessage } from "@/lib/cooldown";
 import { mayDoBonus } from "@/lib/permissions";
 import { formatDue } from "@/lib/dates";
+import { SAVE_FAILED } from "@/lib/routine-texts";
 import { earlyDetail, isNotYetDue, lockedDetail, lockedLabel, lockedMessage } from "@/lib/early-tick";
 import { roomLabel } from "@/lib/floors";
 import { useCelebrateNuCleared, useCoinShower, useOfferChest, useOfferCelebrations, type Shower } from "./coin-shower";
@@ -85,6 +88,7 @@ export function ChoreItem({
   const [showWho, setShowWho] = useState(false);
   // The question keeps the tick it was asked about: a bonus chore's wait may end while it is open.
   const [asking, setAsking] = useState<{ debt: UndoDebt; id: string; staysPut: boolean } | null>(null);
+  const refocus = useRefocus();
   const undoButton = useRef<HTMLButtonElement>(null);
   const cancelUndo = useRef<HTMLButtonElement>(null);
   const [cheered, setCheered] = useOptimistic(highFive?.givenByMe ?? false);
@@ -112,6 +116,8 @@ export function ChoreItem({
     success?: string,
     shower?: Shower,
     row?: HTMLElement | null,
+    /** The button that left the screen with the row, which gets focus again if the save fails. */
+    pressed?: "tick" | "undo" | "delete",
   ) =>
     startTransition(async () => {
       // Nu is cleared when this was the last row left in its (unfiltered) Nu lists, dated and undated.
@@ -119,16 +125,11 @@ export function ChoreItem({
       const nuList = row?.closest<HTMLElement>("[data-clears-nu]");
       const lastInNu = !!nuList && [...document.querySelectorAll("[data-clears-nu] > li")].every((li) => li === row);
       optimistic?.();
-      let result: ActionState<CompleteReport | UndoReport>;
-      try {
-        result = await fn();
-      } catch (e) {
+      const result = await answered(fn);
+      if (!result.ok) {
         shower?.failed();
-        throw e;
-      }
-      if (result.error) {
-        shower?.failed();
-        toast.error(result.error);
+        toast.error(result.error ?? SAVE_FAILED);
+        if (pressed) refocus.want(pressed);
       } else if (result.report?.kind === "asked") {
         // Nothing was undone: the coins are spent, so the person is asked first.
         setAsking({ debt: result.report.confirm, id: waiting?.doneId ?? t.id, staysPut: waiting !== null });
@@ -152,6 +153,7 @@ export function ChoreItem({
       undefined,
       noCoinsYet ? undefined : startShower(button.getBoundingClientRect(), t.coins ?? DEFAULT_COINS),
       button.closest("li"),
+      bonus ? undefined : "tick",
     );
   };
 
@@ -166,7 +168,10 @@ export function ChoreItem({
               variant="secondary"
               size="icon-lg"
               className="done-mark size-11 shrink-0 rounded-full"
-              ref={undoButton}
+              ref={(el) => {
+                undoButton.current = el;
+                refocus.attach("undo", el);
+              }}
               aria-label={`${t.title}: ångra klar`}
               // No optimistic hide: a spent tick asks first, and its row must stay where it is until the answer.
               onClick={() => run(() => uncompleteInstance(waiting?.doneId ?? t.id))}
@@ -199,6 +204,7 @@ export function ChoreItem({
             variant="outline"
             size="icon-lg"
             className="tick-box size-11 shrink-0 rounded-full"
+            ref={(el) => refocus.attach("tick", el)}
             aria-label={`${t.title}: markera som klar`}
             onClick={(e) => tick(e.currentTarget)}
           >
@@ -379,7 +385,10 @@ export function ChoreItem({
             <Button
               variant="ghost"
               className="h-10 text-destructive"
-              onClick={() => run(() => deleteChore(t.choreId), () => setHidden(true), `”${t.title}” togs bort`)}
+              ref={(el) => refocus.attach("delete", el)}
+              onClick={() =>
+                run(() => deleteChore(t.choreId), () => setHidden(true), `”${t.title}” togs bort`, undefined, null, "delete")
+              }
             >
               <Trash2 /> Ta bort uppgiften
             </Button>
@@ -397,7 +406,14 @@ export function ChoreItem({
               className="min-h-11 grow sm:grow-0"
               onClick={() => {
                 setAsking(null);
-                run(() => uncompleteInstance(asking.id, true), asking.staysPut ? undefined : () => setHidden(true));
+                run(
+                  () => uncompleteInstance(asking.id, true),
+                  asking.staysPut ? undefined : () => setHidden(true),
+                  undefined,
+                  undefined,
+                  null,
+                  "undo",
+                );
               }}
             >
               Ångra ändå

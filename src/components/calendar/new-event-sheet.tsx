@@ -10,6 +10,8 @@ import type { CalendarView } from "@/lib/calendar";
 import type { EventDraft } from "@/lib/event-draft";
 import { changesBetween, endsBeforeStart, isComplete, movedEnd, normalized, type EventForm } from "@/lib/event-form";
 import { SAVE_FAILED } from "@/lib/routine-texts";
+import { answerOr } from "@/components/attempt";
+import { useRegainFocus } from "@/components/refocus";
 import type { CalendarWriteResult } from "@/server/calendar-write";
 import { DiscardNewBox, PermissionBox } from "./event-boxes";
 import { EventFormFields } from "./event-form-fields";
@@ -40,6 +42,7 @@ export function NewEventSheet({
   const [box, setBox] = useState<"discard" | "permission" | null>(null);
   const [pending, setPending] = useState(false);
   const [tried, setTried] = useState(false);
+  const regainFocus = useRegainFocus(pending);
   const titleRef = useRef<HTMLInputElement>(null);
   /** The last whole time, whose length Slutar keeps when Börjar moves. */
   const kept = useRef<EventForm>(whole(startValues) ? startValues : initial);
@@ -76,20 +79,17 @@ export function NewEventSheet({
     const title = values.title.trim();
     if (!title) return titleRef.current?.focus();
     if (!whole(values)) return;
+    // Saving disables the fields, which drops focus from the one Enter was pressed in.
+    const pressed = document.activeElement;
     setPending(true);
     const { allDay, startDate, startTime, endDate, endTime, repeat, location, notes } = normalized(values);
     // An all-day event's times are not used, and may be half typed.
     const times = allDay ? { startTime: "12:00", endTime: "13:00" } : { startTime, endTime };
-    const answer = await addCalendarEvent({
-      title,
-      allDay,
-      startDate,
-      endDate,
-      ...times,
-      repeat,
-      location,
-      notes,
-    }).catch((): CalendarWriteResult => ({ result: "failed" }));
+    const answer = await answerOr<CalendarWriteResult>(
+      () => addCalendarEvent({ title, allDay, startDate, endDate, ...times, repeat, location, notes }),
+      { result: "failed" },
+    );
+    if (answer.result === "failed") regainFocus(pressed);
     setPending(false);
     if (answer.result === "added") return onAdded({ ...answer, title });
     if (answer.result === "needs-permission") {
@@ -138,7 +138,7 @@ export function NewEventSheet({
             <Button type="button" variant="outline" className="h-11 px-4" disabled={pending} onClick={leave}>
               Avbryt
             </Button>
-            <Button type="submit" className="h-11 px-4" disabled={pending}>
+            <Button type="submit" className="h-11 px-4" disabled={pending} focusableWhenDisabled>
               {pending ? "Lägger till…" : "Lägg till"}
             </Button>
           </div>

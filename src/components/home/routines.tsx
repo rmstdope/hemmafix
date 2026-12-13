@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { createRoutine } from "@/app/actions";
+import { answered } from "@/components/attempt";
 import { Form } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,7 +22,7 @@ export function Routines({ routines }: { routines: RoutineRow[] }) {
 
   const submit = () =>
     startTransition(async () => {
-      const result = await createRoutine(name).catch(() => ({ ok: false, error: SAVE_FAILED, id: undefined }));
+      const result = await answered(() => createRoutine(name));
       if (result.ok && result.id) router.push(`/hemmet/rutiner/${result.id}`);
       else toast.error(result.error ?? SAVE_FAILED);
     });
@@ -61,7 +62,7 @@ export function Routines({ routines }: { routines: RoutineRow[] }) {
           autoComplete="off"
           className="sky-box h-11 text-base md:text-sm"
         />
-        <Button type="submit" className="h-11 shrink-0" disabled={pending}>
+        <Button type="submit" className="h-11 shrink-0" disabled={pending} focusableWhenDisabled>
           Lägg till
         </Button>
       </Form>

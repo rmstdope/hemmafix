@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { closeWeekRecap } from "@/app/actions";
+import { answered } from "@/components/attempt";
 import { WeekTable } from "@/components/jag/week-table";
 import { Sheet } from "@/components/sheet";
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,8 @@ export function WeekRecapSheet({ recap }: { recap: WeekRecap }) {
   const close = () => {
     setOpen(false);
     startTransition(async () => {
-      await closeWeekRecap();
+      // A failure is not said: the sheet stays closed and shows again the next time the page opens.
+      await answered(closeWeekRecap);
     });
   };
   return (

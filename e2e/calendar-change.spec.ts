@@ -349,12 +349,36 @@ test("a save that fails keeps what was typed; a deleted event says so", async ({
   await button(page, "Spara").click();
   await expect(note(page, "Det gick inte att spara. Försök igen.")).toBeVisible();
   await expect(field(page, "Titel")).toHaveValue("Innebandy");
+  await expect(button(page, "Spara")).toBeFocused();
 
   google.refusesWrites = false;
   google.events = [];
   await button(page, "Spara").click();
   await expect(sheet(page).getByText("Händelsen är borttagen")).toBeVisible();
   await expect(button(page, "Ändra")).toHaveCount(0);
+});
+
+test("a save or removal confirmed in a box that fails gives the opening button focus again", async ({ page, context, google }) => {
+  const { event, series } = weekly();
+  google.events = [event];
+  google.series = [series];
+  google.refusesWrites = true;
+  await openAsAnna({ page, context });
+  await card(page, "Simskola").click();
+
+  await button(page, "Ta bort").click();
+  await box(page, "Ta bort Simskola?").getByRole("button", { name: "Ta bort" }).click();
+  await expect(note(page, "Det gick inte att spara. Försök igen.")).toBeVisible();
+  await expect(button(page, "Ta bort")).toBeFocused();
+
+  await button(page, "Ändra").click();
+  await field(page, "Titel").fill("Innebandy");
+  await button(page, "Spara").click();
+  const asked = box(page, "Spara ändringen?");
+  await asked.getByRole("button", { name: "Spara" }).click();
+  await expect(asked).toHaveCount(0);
+  await expect(button(page, "Spara")).toBeFocused();
+  await expect(field(page, "Titel")).toHaveValue("Innebandy");
 });
 
 test("a right to change that was withdrawn is asked for again", async ({ page, context, google }) => {
