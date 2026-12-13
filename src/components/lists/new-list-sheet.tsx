@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition, type RefObject } from "react";
+import { Form } from "@/components/form";
 import { Sheet } from "@/components/sheet";
 import type { ListSharing } from "@/lib/lists";
 import { SaveFooter } from "./save-footer";
@@ -28,7 +29,7 @@ export function NewListSheet({
 
   return (
     <Sheet title="Ny lista" onClose={() => !pending && onClose()} returnFocusTo={opener} focusRef={input}>
-      <form
+      <Form
         onSubmit={(e) => {
           e.preventDefault();
           if (!name.trim() || pending) return;
@@ -50,7 +51,7 @@ export function NewListSheet({
           <SharingPicker value={sharing} onChange={setSharing} choices={choices} />
         </div>
         <SaveFooter pending={pending} submitLabel="Skapa" />
-      </form>
+      </Form>
     </Sheet>
   );
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { toast } from "sonner";
 import { addRoutine, createChore, type ActionState } from "@/app/actions";
+import { Form } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { submitKeepingValues } from "@/components/submit-keeping-values";
@@ -150,7 +151,7 @@ export function AddChoreForm({
   const bonus = kind === "bonus";
 
   return (
-    <form
+    <Form
       // Not `action`: React resets a form after its action, and the selects would then show their
       // first option while the draft still holds what was chosen.
       onSubmit={submitKeepingValues(action)}
@@ -349,6 +350,6 @@ export function AddChoreForm({
           {isRoutine ? addRoutineButtonLabel(taskCount) : "Lägg till"}
         </Button>
       )}
-    </form>
+    </Form>
   );
 }

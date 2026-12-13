@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { toast } from "sonner";
 import { changeCalendarEvent, removeCalendarEvent } from "@/app/actions";
+import { Form } from "@/components/form";
 import { Sheet } from "@/components/sheet";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
@@ -193,8 +194,7 @@ export function EventSheet({
           {deleted ? (
             <Deleted onClose={onClose} />
           ) : form ? (
-            <form
-              noValidate
+            <Form
               onSubmit={(e) => {
                 e.preventDefault();
                 submit();
@@ -217,7 +217,7 @@ export function EventSheet({
                   {pending && box === null ? "Sparar…" : "Spara"}
                 </Button>
               </div>
-            </form>
+            </Form>
           ) : (
             <Rows details={details} />
           )}

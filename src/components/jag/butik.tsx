@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { addReward, buyReward, cancelPurchase, deleteReward, updateReward } from "@/app/actions";
 import { closeWithSaved } from "@/components/close-with-saved";
 import { useOfferCelebrations } from "@/components/coin-shower";
+import { Form } from "@/components/form";
 import { Sheet } from "@/components/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -260,9 +261,8 @@ function RewardSheet({
 
   return (
     <Sheet title={reward ? "Ändra belöning" : "Ny belöning"} onClose={onClose} returnFocusTo={returnFocusTo} focusRef={nameRef}>
-      <form
+      <Form
         className="space-y-3"
-        noValidate
         onSubmit={(e) => {
           e.preventDefault();
           setErrors({});
@@ -325,7 +325,7 @@ function RewardSheet({
             Avbryt
           </Button>
         </div>
-      </form>
+      </Form>
     </Sheet>
   );
 }

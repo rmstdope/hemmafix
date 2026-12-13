@@ -4,6 +4,7 @@ import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { addFloor, deleteFloor, moveFloor, renameFloor, type ActionState } from "@/app/actions";
+import { Form } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { floorLabel } from "@/lib/floors";
@@ -20,11 +21,14 @@ export function FloorsAndRooms({ floors, rooms }: { floors: Floor[]; rooms: Room
   const [pending, startTransition] = useTransition();
   const many = floors.length > 1;
 
-  const run = (fn: () => Promise<ActionState>, success?: string) =>
+  const run = (fn: () => Promise<ActionState>, success?: string, done?: () => void) =>
     startTransition(async () => {
       const result = await fn();
       if (result.error) toast.error(result.error);
-      else if (success) toast.success(success);
+      else {
+        if (success) toast.success(success);
+        done?.();
+      }
     });
 
   return (
@@ -41,7 +45,7 @@ export function FloorsAndRooms({ floors, rooms }: { floors: Floor[]; rooms: Room
               isBottom={i === floors.length - 1}
               pending={pending}
               onMove={(direction) => run(() => moveFloor(f.id, direction))}
-              onRename={(name) => run(() => renameFloor(f.id, name))}
+              onRename={(name, saved) => run(() => renameFloor(f.id, name), undefined, saved)}
               onDelete={() => run(() => deleteFloor(f.id), `${label} togs bort`)}
             />
             <RoomList rooms={floorRooms} floorId={f.id} where={`på ${label}`} />
@@ -70,7 +74,8 @@ function FloorHeader({
   isBottom: boolean;
   pending: boolean;
   onMove: (direction: "up" | "down") => void;
-  onRename: (name: string) => void;
+  /** `saved` is called once the name is saved, and not when it is refused. */
+  onRename: (name: string, saved: () => void) => void;
   onDelete: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -78,12 +83,11 @@ function FloorHeader({
 
   if (editing) {
     return (
-      <form
+      <Form
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          onRename(String(new FormData(e.currentTarget).get("name") ?? ""));
-          setEditing(false);
+          onRename(String(new FormData(e.currentTarget).get("name") ?? ""), () => setEditing(false));
         }}
       >
         <Input
@@ -91,17 +95,16 @@ function FloorHeader({
           defaultValue={floor.name}
           aria-label={`Nytt namn för ${label}`}
           autoFocus
-          required
           maxLength={30}
           className="h-11 text-base md:text-sm"
         />
-        <Button type="submit" className="h-11 shrink-0" aria-label={`Spara namnet på ${label}`}>
+        <Button type="submit" className="h-11 shrink-0" disabled={pending} aria-label={`Spara namnet på ${label}`}>
           Spara
         </Button>
         <Button type="button" variant="ghost" className="h-11 shrink-0" onClick={() => setEditing(false)}>
           Avbryt
         </Button>
-      </form>
+      </Form>
     );
   }
 

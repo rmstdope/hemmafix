@@ -4,6 +4,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useActionState, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { addRoom, deleteRoom, renameRoom, type ActionState } from "@/app/actions";
+import { Form } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { closeWithSaved } from "@/components/close-with-saved";
@@ -55,7 +56,7 @@ export function RoomList({ rooms, floorId, where = "" }: { rooms: Room[]; floorI
           {rooms.map((r) =>
             editingId === r.id ? (
               <li key={r.id} className="p-2">
-                <form
+                <Form
                   className="flex gap-2"
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -72,7 +73,6 @@ export function RoomList({ rooms, floorId, where = "" }: { rooms: Room[]; floorI
                     defaultValue={r.name}
                     aria-label={`Nytt namn för ${r.name}${suffix}`}
                     autoFocus
-                    required
                     maxLength={40}
                     className="h-11 text-base md:text-sm"
                   />
@@ -82,7 +82,7 @@ export function RoomList({ rooms, floorId, where = "" }: { rooms: Room[]; floorI
                   <Button type="button" variant="ghost" className="h-11 shrink-0" onClick={() => setEditingId(null)}>
                     Avbryt
                   </Button>
-                </form>
+                </Form>
               </li>
             ) : (
               <li key={r.id} className="flex items-center gap-1 py-1 pr-1 pl-3">
@@ -113,14 +113,13 @@ export function RoomList({ rooms, floorId, where = "" }: { rooms: Room[]; floorI
         </ul>
       )}
 
-      <form ref={formRef} onSubmit={submitKeepingValues(action)} className="flex gap-2">
+      <Form ref={formRef} onSubmit={submitKeepingValues(action)} className="flex gap-2">
         <input type="hidden" name="floorId" value={floorId} />
         <Input
           name="name"
           placeholder="Nytt rum"
           aria-label={`Nytt rum${suffix}`}
           autoComplete="off"
-          required
           maxLength={40}
           className="sky-box h-11 text-base md:text-sm"
         />
@@ -133,7 +132,7 @@ export function RoomList({ rooms, floorId, where = "" }: { rooms: Room[]; floorI
         >
           <Plus />
         </Button>
-      </form>
+      </Form>
 
       {suggestions.length > 0 && (
         <div className="flex flex-wrap gap-2" aria-label={`Förslag${suffix}`}>

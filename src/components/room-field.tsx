@@ -19,8 +19,7 @@ export function RoomField({
 }) {
   // The chosen room may be removed while the form is open, and the live refresh then takes its
   // option away. Left to itself the browser would fall back to the first room; it has to be chosen
-  // again instead. No `required`: the browser's refusal is in its own language, so the server
-  // answers "Välj ett rum" instead.
+  // again instead, and until then the server answers "Välj ett rum".
   const shownRoomId = rooms.some((r) => r.id === roomId) ? roomId : "";
 
   return (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition, type RefObject } from "react";
+import { Form } from "@/components/form";
 import { Modal } from "@/components/modal";
 import { SaveFooter } from "./save-footer";
 
@@ -28,7 +29,7 @@ export function NameDialog({
 
   return (
     <Modal title={title} onClose={() => !pending && onClose()} focusRef={input} returnFocusTo={opener}>
-      <form
+      <Form
         className="mt-3"
         onSubmit={(e) => {
           e.preventDefault();
@@ -48,7 +49,7 @@ export function NameDialog({
           className="h-11 w-full rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
         />
         <SaveFooter pending={pending} submitLabel={submitLabel} onCancel={onClose} />
-      </form>
+      </Form>
     </Modal>
   );
 }

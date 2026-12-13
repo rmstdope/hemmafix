@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { Form } from "@/components/form";
 import { DialogNotices } from "@/components/notices";
 import {
   addRoutineTask,
@@ -159,7 +160,7 @@ function EditField({
   const [amount, setAmount] = useState(coins ?? 0);
   const [pending, startTransition] = useTransition();
   return (
-    <form
+    <Form
       className={coins === undefined ? "flex min-w-0 flex-1 gap-2" : "min-w-0 flex-1 space-y-3"}
       onSubmit={(e) => {
         e.preventDefault();
@@ -190,7 +191,7 @@ function EditField({
           </div>
         </>
       )}
-    </form>
+    </Form>
   );
 }
 
@@ -221,7 +222,7 @@ function NewTask({ routineId, suggestions }: { routineId: string; suggestions: s
 
   return (
     <>
-      <form
+      <Form
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
@@ -240,7 +241,7 @@ function NewTask({ routineId, suggestions }: { routineId: string; suggestions: s
         <Button type="submit" className="h-11 shrink-0" disabled={pending}>
           Lägg till
         </Button>
-      </form>
+      </Form>
       {suggestions.length > 0 && (
         <div className="flex flex-wrap gap-2" aria-label="Förslag">
           {suggestions.map((s) => (

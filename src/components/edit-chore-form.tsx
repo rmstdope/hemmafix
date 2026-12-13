@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { toast } from "sonner";
 import { editChore, type ActionState } from "@/app/actions";
+import { Form } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { closeWithSaved } from "@/components/close-with-saved";
@@ -68,7 +69,7 @@ export function EditChoreForm({
   const recurring = kind === "recurring";
 
   return (
-    <form onSubmit={submitKeepingValues(action)} className="w-full space-y-3" aria-label={`Ändra ${task.title}`}>
+    <Form onSubmit={submitKeepingValues(action)} className="w-full space-y-3" aria-label={`Ändra ${task.title}`}>
       <label className="block space-y-1 text-sm">
         <span className="text-muted-foreground">Vad ska göras?</span>
         <Input
@@ -130,6 +131,6 @@ export function EditChoreForm({
           Avbryt
         </Button>
       </div>
-    </form>
+    </Form>
   );
 }

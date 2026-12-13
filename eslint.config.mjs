@@ -5,6 +5,20 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  // Every form is `Form`, so none can show the browser's own validation bubble.
+  {
+    files: ["src/**/*.tsx"],
+    ignores: ["src/components/form.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXOpeningElement[name.name='form']",
+          message: "Use <Form> from @/components/form: the app answers in Swedish, not the browser's own bubble.",
+        },
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
