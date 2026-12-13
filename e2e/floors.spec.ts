@@ -61,6 +61,37 @@ test("an adult names, orders and removes floors, with a bathroom on each", { tag
   await expect(floorHeadings(page)).toHaveText(["Plan 2", "Plan 1"]);
 });
 
+test("a floor's refused name keeps its box open", async ({ page, context }) => {
+  await logIn(context, "anna", "adult");
+  await seedRooms("Kök");
+  await seedFloor("2");
+  await openHome(page);
+  const notice = page.locator("[data-sonner-toast]").filter({ hasText: "Våningen behöver ett namn" });
+  const box = page.getByRole("textbox", { name: "Nytt namn för Plan 2" });
+  const save = page.getByRole("button", { name: "Spara namnet på Plan 2" });
+
+  await page.getByRole("button", { name: "Byt namn på Plan 2" }).click();
+  await box.fill("");
+  await box.press("Enter");
+  await expect(notice).toBeVisible();
+  await expect(box).toBeFocused();
+  await expect(box).toHaveValue("");
+
+  await box.fill("   ");
+  await save.click();
+  await expect(save).toBeEnabled();
+  await expect(box).toHaveValue("   ");
+
+  await page.getByRole("button", { name: "Avbryt" }).click();
+  await expect(floorHeadings(page)).toHaveText(["Plan 2", "Plan 1"]);
+
+  await page.getByRole("button", { name: "Byt namn på Plan 2" }).click();
+  await box.fill("Vind");
+  await save.click();
+  await expect(box).toHaveCount(0);
+  await expect(floorHeadings(page)).toHaveText(["Vind", "Plan 1"]);
+});
+
 test("with several floors, tasks show their floor and can be filtered on a whole floor", async ({ page, context }) => {
   await logIn(context, "anna", "adult");
   const ground = await seedRooms("Badrum", "Kök");

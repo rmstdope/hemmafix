@@ -134,3 +134,21 @@ test("a save that never reaches the server keeps Ny uppgift and what was typed, 
   await expect(form.getByRole("combobox", { name: "Rum" })).toHaveValue(rooms["Kök"]!.id);
   await expect(form.getByRole("button", { name: "Lägg till" })).toBeEnabled();
 });
+
+test("a half-typed date is answered in Swedish and saves nothing", async ({ page, context }) => {
+  await logIn(context, "anna", "adult");
+  await seedRooms("Kök");
+  const form = await openForm(page);
+  await form.getByRole("textbox", { name: "Titel" }).fill("Diska");
+  await form.getByRole("combobox", { name: "Rum" }).selectOption({ label: "Kök" });
+  const date = form.getByLabel("Klart senast");
+  // One part of the date only, which the field holds but does not give out as a value.
+  await date.focus();
+  await page.keyboard.type("1");
+  expect(await date.evaluate((el: HTMLInputElement) => el.validity.badInput)).toBe(true);
+
+  await form.getByRole("button", { name: "Lägg till" }).click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Ogiltigt datum" })).toBeVisible();
+  await expect(form).toBeVisible();
+  expect(await db.select({ id: chore.id }).from(chore)).toHaveLength(0);
+});

@@ -24,6 +24,35 @@ test("an adult renames the home", async ({ page, context }) => {
   await expect(page.getByText("Villa Kulla")).toBeVisible();
 });
 
+test("an empty name in Hemmet is answered by the app, and the box stays", async ({ page, context }) => {
+  await logIn(context, "anna", "adult");
+  await seedRooms("Kök");
+  await openHome(page);
+  const notice = (text: string) => page.locator("[data-sonner-toast]").filter({ hasText: text });
+
+  const homeName = page.getByRole("textbox", { name: "Hemmets namn" });
+  const before = await homeName.inputValue();
+  await homeName.fill("");
+  await homeName.press("Enter");
+  await expect(notice("Hemmet behöver ett namn")).toBeVisible();
+  await expect(homeName).toBeFocused();
+  await expect(homeName).toHaveValue("");
+
+  await page.getByRole("button", { name: "Lägg till rum" }).click();
+  await expect(notice("Skriv rummets namn")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Rum" }).getByRole("listitem")).toHaveCount(1);
+
+  // Gone before the room's rename, which answers in the same words.
+  await page.reload();
+  await expect(homeName).toHaveValue(before);
+  await page.getByRole("button", { name: "Byt namn på Kök" }).click();
+  const roomName = page.getByRole("textbox", { name: "Nytt namn för Kök" });
+  await roomName.fill("");
+  await page.getByRole("button", { name: "Spara namnet på Kök" }).click();
+  await expect(notice("Skriv rummets namn")).toBeVisible();
+  await expect(roomName).toHaveValue("");
+});
+
 test("an adult adds rooms, typed or suggested, and removes one", async ({ page, context }) => {
   await logIn(context, "anna", "adult");
   await openHome(page);

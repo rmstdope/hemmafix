@@ -62,8 +62,7 @@ export function CoinStepper({
             onKeyDown={(e) => {
               // No minus sign (nor the exponent or plus a number field would take).
               if (["-", "+", "e", "E"].includes(e.key)) e.preventDefault();
-              // The arrows step by 1 within 0 and 100. No min and max on the field itself: the
-              // browser would refuse to submit a typed 150 instead of letting it become 100.
+              // The arrows step by 1 within 0 and 100. A typed 150 becomes 100 on leaving the field.
               if (e.key === "ArrowUp" || e.key === "ArrowDown") {
                 e.preventDefault();
                 setTyped(null);

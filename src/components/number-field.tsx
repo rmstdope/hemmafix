@@ -20,7 +20,7 @@ export function NumberField({
       name={name}
       aria-label={label}
       inputMode="numeric"
-      // No required, min or max: the browser's refusal is in its own language. The server answers instead.
+      // Anything may be typed; the server answers what will not do.
       step="any"
       value={value}
       onChange={(e) => onChange(e.target.value)}

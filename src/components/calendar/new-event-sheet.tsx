@@ -3,6 +3,7 @@
 import { useRef, useState, type RefObject } from "react";
 import { toast } from "sonner";
 import { addCalendarEvent } from "@/app/actions";
+import { Form } from "@/components/form";
 import { Sheet } from "@/components/sheet";
 import { Button } from "@/components/ui/button";
 import type { CalendarView } from "@/lib/calendar";
@@ -116,8 +117,7 @@ export function NewEventSheet({
         focusRef={titleRef}
         keepScroll
       >
-        <form
-          noValidate
+        <Form
           className="text-[15px] wrap-anywhere"
           onSubmit={(e) => {
             e.preventDefault();
@@ -142,7 +142,7 @@ export function NewEventSheet({
               {pending ? "Lägger till…" : "Lägg till"}
             </Button>
           </div>
-        </form>
+        </Form>
       </Sheet>
       {box === "discard" && <DiscardNewBox {...boxProps} onDiscard={onClose} />}
       {box === "permission" && <PermissionBox {...boxProps} onContinue={toGoogle} />}

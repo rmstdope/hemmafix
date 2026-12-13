@@ -27,6 +27,7 @@ import {
   type ActionState,
 } from "@/app/actions";
 import { attempt } from "@/components/attempt";
+import { Form } from "@/components/form";
 import { applyItemChange, clearedNotice, type ItemChange, type ItemView, type ListSharing } from "@/lib/lists";
 import { cn } from "@/lib/utils";
 import { takeFocus } from "./focus-new";
@@ -447,7 +448,7 @@ function DeleteDialog({
   const [pending, startTransition] = useTransition();
   return (
     <Modal title={`Ta bort ${name}?`} onClose={() => !pending && onClose()} returnFocusTo={opener}>
-      <form
+      <Form
         onSubmit={(e) => {
           e.preventDefault();
           if (pending) return;
@@ -458,7 +459,7 @@ function DeleteDialog({
       >
         <p className="mt-2 text-sm text-muted-foreground">Listan och allt på den tas bort för hela familjen.</p>
         <SaveFooter pending={pending} submitLabel="Ta bort" onCancel={onClose} destructive />
-      </form>
+      </Form>
     </Modal>
   );
 }

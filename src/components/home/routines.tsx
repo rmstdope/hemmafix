@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { createRoutine } from "@/app/actions";
+import { Form } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SAVE_FAILED, taskCountLabel } from "@/lib/routine-texts";
@@ -45,7 +46,7 @@ export function Routines({ routines }: { routines: RoutineRow[] }) {
         </ul>
       )}
 
-      <form
+      <Form
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
@@ -63,7 +64,7 @@ export function Routines({ routines }: { routines: RoutineRow[] }) {
         <Button type="submit" className="h-11 shrink-0" disabled={pending}>
           Lägg till
         </Button>
-      </form>
+      </Form>
     </div>
   );
 }
