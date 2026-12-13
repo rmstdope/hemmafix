@@ -13,7 +13,7 @@ import { changesBetween, endsBeforeStart, isComplete, normalized, type EventForm
 import type { Scope } from "@/lib/event-writes";
 import { SAVE_FAILED } from "@/lib/routine-texts";
 import { answerOr } from "@/components/attempt";
-import { regainFocus } from "@/components/refocus";
+import { useRegainFocus } from "@/components/refocus";
 import type { CalendarWriteResult } from "@/server/calendar-write";
 import { DiscardBox, PermissionBox, RemoveBox, SaveBox } from "./event-boxes";
 import { EventFormFields } from "./event-form-fields";
@@ -64,6 +64,7 @@ export function EventSheet({
   );
   const [box, setBox] = useState<Box | null>(() => (startWith === "remove" && allowed ? "remove" : null));
   const [pending, setPending] = useState(false);
+  const regainFocus = useRegainFocus(pending);
 
   const titleRef = useRef<HTMLInputElement>(null);
   const editRef = useRef<HTMLButtonElement>(null);
@@ -117,6 +118,7 @@ export function EventSheet({
     const pressed = document.activeElement;
     setPending(true);
     const answer = await answerOr<CalendarWriteResult>(send, { result: "failed" });
+    if (answer.result === "failed") regainFocus(pressed);
     setPending(false);
     if (answer.result === "saved" || answer.result === "removed") return done(answer);
     if (answer.result === "needs-permission") {
@@ -124,10 +126,7 @@ export function EventSheet({
       return setBox({ permissionFor: action });
     }
     setBox(null);
-    if (answer.result !== "gone") {
-      regainFocus(pressed);
-      return failed();
-    }
+    if (answer.result !== "gone") return failed();
     setForm(null);
     onGone();
   }

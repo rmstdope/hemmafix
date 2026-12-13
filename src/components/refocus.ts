@@ -1,15 +1,25 @@
 // Keeping the person's place after a failed save, so a retry is one press away.
-import { useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
 /** Nothing has focus, or only the open window has. */
 const lost = () =>
   !document.activeElement || document.activeElement === document.body || document.activeElement instanceof HTMLDialogElement;
 
-/** Gives `el` focus back once it can take it again, unless the person has moved on. */
-export function regainFocus(el: Element | null) {
-  setTimeout(() => {
+/**
+ * For fields disabled while `busy`: the element handed to the returned function gets focus back
+ * once the page is drawn without `busy`, unless the person has moved on.
+ */
+export function useRegainFocus(busy: boolean) {
+  const wanted = useRef<Element | null>(null);
+  useEffect(() => {
+    const el = wanted.current;
+    if (busy || !el) return;
+    wanted.current = null;
     if (el instanceof HTMLElement && lost()) el.focus();
-  });
+  }, [busy]);
+  return useCallback((el: Element | null) => {
+    wanted.current = el;
+  }, []);
 }
 
 /**
