@@ -1,9 +1,10 @@
 "use client";
 
 import { X } from "lucide-react";
-import { toast } from "sonner";
 import { useOptimistic, useTransition } from "react";
 import { closeHighFiveNotes } from "@/app/actions";
+import { attempt } from "@/components/attempt";
+import { useRefocus } from "@/components/refocus";
 import { Button } from "@/components/ui/button";
 import { noteText } from "@/lib/high-fives";
 import type { HighFiveNote } from "@/server/high-fives";
@@ -11,6 +12,7 @@ import type { HighFiveNote } from "@/server/high-fives";
 /** Who cheered your ticks since you last closed the note; closing it keeps the count on the row. */
 export function HighFiveNotes({ notes }: { notes: HighFiveNote[] }) {
   const [, startTransition] = useTransition();
+  const refocus = useRefocus();
   const [shown, hide] = useOptimistic(notes, (all, id: string) => all.filter((n) => n.instanceId !== id));
   if (shown.length === 0) return null;
   return (
@@ -27,11 +29,11 @@ export function HighFiveNotes({ notes }: { notes: HighFiveNote[] }) {
             size="icon-lg"
             className="size-11 shrink-0"
             aria-label="Stäng"
+            ref={(el) => refocus.attach(n.instanceId, el)}
             onClick={() =>
               startTransition(async () => {
                 hide(n.instanceId);
-                const result = await closeHighFiveNotes([n.instanceId]);
-                if (result.error) toast.error(result.error);
+                if (!(await attempt(() => closeHighFiveNotes([n.instanceId])))) refocus.want(n.instanceId);
               })
             }
           >

@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
-import { editChore, type ActionState } from "@/app/actions";
+import { editChore } from "@/app/actions";
+import { useSave } from "@/components/attempt";
 import { Form } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,16 +57,13 @@ export function EditChoreForm({
   const [interval, setInterval] = useState(String(task.recurrence?.interval ?? 1));
   const [roomId, setRoomId] = useState(task.roomId ?? "");
   const [coins, setCoins] = useState(task.coins ?? DEFAULT_COINS);
-  const [, action, pending] = useActionState<ActionState, FormData>(async (prev, formData) => {
-    const result = await editChore(task.id, prev, formData);
-    if (result.ok) {
+  const [, action, pending] = useSave(
+    (prev, formData) => editChore(task.id, prev, formData),
+    () => {
       toast.success("Uppgiften är ändrad");
       closeWithSaved(onDone);
-    } else if (result.error) {
-      toast.error(result.error);
-    }
-    return result;
-  }, { ok: false });
+    },
+  );
   const recurring = kind === "recurring";
 
   return (
@@ -124,7 +122,7 @@ export function EditChoreForm({
       <CoinStepper name="coins" value={coins} onChange={setCoins} />
 
       <div className="flex gap-2">
-        <Button type="submit" className="h-11 flex-1" disabled={pending}>
+        <Button type="submit" className="h-11 flex-1" disabled={pending} focusableWhenDisabled>
           Spara
         </Button>
         <Button type="button" variant="ghost" className="h-11" onClick={onDone}>

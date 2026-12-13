@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { disconnectApp } from "@/app/actions";
+import { answered } from "@/components/attempt";
 import { DialogNotices } from "@/components/notices";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
@@ -73,7 +74,7 @@ export function ConnectedApps({ apps }: { apps: ConnectedApp[] }) {
     if (!app) return;
     startTransition(async () => {
       // A thrown action (network or database failure) is a failed disconnect like any other.
-      const result = await disconnectApp(app.id).catch(() => ({ ok: false }));
+      const result = await answered(() => disconnectApp(app.id));
       if (result.ok) focusWhenLengthIs.current = apps.length - 1;
       setAsking(null);
       if (result.ok) {

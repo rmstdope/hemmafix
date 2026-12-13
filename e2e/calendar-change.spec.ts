@@ -349,6 +349,7 @@ test("a save that fails keeps what was typed; a deleted event says so", async ({
   await button(page, "Spara").click();
   await expect(note(page, "Det gick inte att spara. Försök igen.")).toBeVisible();
   await expect(field(page, "Titel")).toHaveValue("Innebandy");
+  await expect(button(page, "Spara")).toBeFocused();
 
   google.refusesWrites = false;
   google.events = [];

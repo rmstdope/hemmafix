@@ -159,6 +159,10 @@ test("leaving a filled-in form asks first, and a failure keeps it", async ({ pag
   await button(page, "Lägg till").click();
   await expect(note(page, "Det gick inte att spara. Försök igen.")).toBeVisible();
   await expect(field(page, "Titel")).toHaveValue("Fika");
+  await expect(button(page, "Lägg till")).toBeFocused();
+  // Enter in a field: the fields are disabled while saving, and the field gets focus back.
+  await field(page, "Titel").press("Enter");
+  await expect(field(page, "Titel")).toBeFocused();
 
   const asked = box(page, "Släng händelsen?");
   for (const leave of [

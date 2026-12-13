@@ -8,7 +8,9 @@ import { formatCoins } from "@/lib/coins";
 import { buyLookLabel, coinsLeft, LOOKS_TITLES, LOOK_KINDS, looksOf, previewMotionText, previewText, type Look } from "@/lib/looks";
 import { skyTheme } from "@/lib/sky";
 import { cn } from "@/lib/utils";
-import { attempt } from "../attempt";
+import { toast } from "sonner";
+import { SAVE_FAILED } from "@/lib/routine-texts";
+import { answered, attempt } from "../attempt";
 import { CoinDot } from "../coin-pill";
 import { MemberAvatar } from "../member-avatar";
 import { Sheet } from "../sheet";
@@ -73,9 +75,11 @@ export function Looks({ name, image, coins, owned, chosen }: Props) {
 
   const buy = async (look: Look) => {
     setBusy(true);
-    const result: ActionState<Won> = await buyLook(look.kind, look.key).catch(() => ({ ok: false, error: "Det gick inte att spara. Försök igen." }));
+    setError(null);
+    const result = await answered<ActionState<Won>>(() => buyLook(look.kind, look.key));
     setBusy(false);
-    if (result.ok) {
+    if (result.unanswered) toast.error(SAVE_FAILED);
+    else if (result.ok) {
       setPreview(null);
       if (result.report) offerCelebrations(result.report);
     } else setError(result.error ?? null);
@@ -147,9 +151,9 @@ export function Looks({ name, image, coins, owned, chosen }: Props) {
                 <button
                   ref={focus}
                   type="button"
-                  disabled={busy}
-                  onClick={() => void buy(preview)}
-                  className="min-h-11 rounded-lg bg-primary px-4 font-medium text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
+                  aria-disabled={busy}
+                  onClick={() => !busy && void buy(preview)}
+                  className="min-h-11 rounded-lg bg-primary px-4 font-medium text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:opacity-50"
                 >
                   {buyLookLabel(preview.price)}
                 </button>

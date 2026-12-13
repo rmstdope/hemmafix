@@ -4,6 +4,8 @@ import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { addFloor, deleteFloor, moveFloor, renameFloor, type ActionState } from "@/app/actions";
+import { attempt } from "@/components/attempt";
+import { closeWithSaved } from "@/components/close-with-saved";
 import { Form } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,12 +25,9 @@ export function FloorsAndRooms({ floors, rooms }: { floors: Floor[]; rooms: Room
 
   const run = (fn: () => Promise<ActionState>, success?: string, done?: () => void) =>
     startTransition(async () => {
-      const result = await fn();
-      if (result.error) toast.error(result.error);
-      else {
-        if (success) toast.success(success);
-        done?.();
-      }
+      if (!(await attempt(fn))) return;
+      if (success) toast.success(success);
+      if (done) closeWithSaved(done);
     });
 
   return (
@@ -53,7 +52,13 @@ export function FloorsAndRooms({ floors, rooms }: { floors: Floor[]; rooms: Room
         );
       })}
 
-      <Button variant="outline" className="sky-box h-11 w-full" disabled={pending} onClick={() => run(() => addFloor())}>
+      <Button
+        variant="outline"
+        className="sky-box h-11 w-full"
+        disabled={pending}
+        focusableWhenDisabled
+        onClick={() => run(() => addFloor())}
+      >
         <Plus /> Lägg till våning
       </Button>
     </div>
@@ -74,7 +79,7 @@ function FloorHeader({
   isBottom: boolean;
   pending: boolean;
   onMove: (direction: "up" | "down") => void;
-  /** `saved` is called once the name is saved, and not when it is refused. */
+  /** `saved` is called once the name is saved; a failure keeps the field. */
   onRename: (name: string, saved: () => void) => void;
   onDelete: () => void;
 }) {
@@ -98,7 +103,7 @@ function FloorHeader({
           maxLength={30}
           className="h-11 text-base md:text-sm"
         />
-        <Button type="submit" className="h-11 shrink-0" disabled={pending} aria-label={`Spara namnet på ${label}`}>
+        <Button type="submit" className="h-11 shrink-0" disabled={pending} focusableWhenDisabled aria-label={`Spara namnet på ${label}`}>
           Spara
         </Button>
         <Button type="button" variant="ghost" className="h-11 shrink-0" onClick={() => setEditing(false)}>
@@ -117,6 +122,7 @@ function FloorHeader({
         className="size-11 text-muted-foreground"
         aria-label={`Flytta ${label} upp en våning`}
         disabled={pending || isTop}
+        focusableWhenDisabled={pending}
         onClick={() => onMove("up")}
       >
         <ChevronUp />
@@ -127,6 +133,7 @@ function FloorHeader({
         className="size-11 text-muted-foreground"
         aria-label={`Flytta ${label} ner en våning`}
         disabled={pending || isBottom}
+        focusableWhenDisabled={pending}
         onClick={() => onMove("down")}
       >
         <ChevronDown />
@@ -137,6 +144,7 @@ function FloorHeader({
         className="size-11 text-muted-foreground"
         aria-label={`Byt namn på ${label}`}
         disabled={pending}
+        focusableWhenDisabled
         onClick={() => setEditing(true)}
       >
         <Pencil />
@@ -147,6 +155,7 @@ function FloorHeader({
         className="size-11 text-muted-foreground"
         aria-label={`Ta bort ${label}`}
         disabled={pending}
+        focusableWhenDisabled
         onClick={onDelete}
       >
         <Trash2 />
